@@ -74,7 +74,20 @@ static int nfc_shell(const struct shell *sh, size_t argc, char **argv)
 	struct nfc_result r;
 	int rc = nfc_execute(&q, &r);
 	if (rc) {
-		shell_error(sh, "NFC failed (%d)", rc);
+		switch (rc) {
+		case -ENODEV:
+			shell_error(sh, "No tag detected. Place one NTAG215 over the antenna.");
+			break;
+		case -ESTALE:
+			shell_error(sh, "Tag or its contents changed. Scan again before writing.");
+			break;
+		case -EBUSY:
+			shell_error(sh, "Reader busy or multiple tags present. Retry with one tag.");
+			break;
+		default:
+			shell_error(sh, "NFC failed (%d)", rc);
+			break;
+		}
 		return rc;
 	}
 	char hex[15];
