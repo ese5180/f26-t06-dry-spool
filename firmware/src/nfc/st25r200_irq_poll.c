@@ -110,8 +110,8 @@ void st25r200CheckForReceivedInterrupts( void )
     uint8_t  iregs[ST25R200_INT_REGS_LEN];
     uint32_t irqStatus;
 
-    /* DrySpool four-wire SPI port: read the latched, clear-on-read
-     * interrupt status once per worker poll; no dedicated IRQ wire. */
+    /* Sample CN8.1 before touching the clear-on-read IRQ registers. */
+    if (!nfc_irq()) return;
     st25r200ReadMultipleRegisters(ST25R200_REG_IRQ1, iregs, sizeof(iregs));
     irqStatus = (uint32_t)iregs[0] | ((uint32_t)iregs[1] << 8) | ((uint32_t)iregs[2] << 16);
 
@@ -246,4 +246,3 @@ void st25r200IRQCallbackRestore( void )
     st25r200interrupt.callback     = st25r200interrupt.prevCallback;
     st25r200interrupt.prevCallback = NULL;
 }
-

@@ -1,0 +1,35 @@
+#pragma once
+#include "spool_tag.h"
+
+enum nfc_action {
+	NFC_SCAN,
+	NFC_INITIALIZE,
+	NFC_EDIT,
+	NFC_GROSS
+};
+struct nfc_edit {
+	enum spool_key key;
+	double number;
+	const void *bytes;
+	size_t length;
+};
+struct nfc_request {
+	enum nfc_action action;
+	const uint8_t *expected_uid;
+	const struct nfc_edit *edits;
+	size_t count;
+	double gross_g;
+};
+struct nfc_result {
+	uint8_t uid[7];
+	bool selected, blank, formatted;
+	int type, full_g, empty_g, remaining_g; /* -1 = absent */
+	char name[64], brand[32], color[10];
+	double diameter;
+	int nozzle_min, nozzle_max, bed_min, bed_max;
+};
+int nfc_execute(const struct nfc_request *request, struct nfc_result *result);
+int nfc_parse_uid(const char *s, uint8_t uid[7]);
+/* Last completed operation, also updated by the serial and scale paths. */
+unsigned nfc_last(struct nfc_result *result, int *error);
+void nfc_clear_last(void);

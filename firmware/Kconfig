@@ -10,6 +10,14 @@ config DRYSPOOL_CLOUD
 	bool
 	default y if BOARD_NRF7002DK_NRF5340_CPUAPP_NS
 
+config DRYSPOOL_NFC
+	bool "ST25R200 NTAG215 spool reader"
+	depends on ZCBOR && GPIO && SHELL
+
+config DRYSPOOL_NFC_WEIGHT_TRIGGER
+	bool "Use calibrated gross weight to trigger NFC"
+	depends on DRYSPOOL_NFC
+
 config APP_VERSION
 	string "DrySpool application version"
 	default "$(APPVERSION)"

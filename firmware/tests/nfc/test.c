@@ -8,76 +8,135 @@ static struct spool_tag tag;
 static void fresh(void *fixture)
 {
 	ARG_UNUSED(fixture);
-	memset(bytes,0,sizeof(bytes));
+	memset(bytes, 0, sizeof(bytes));
 	struct tag_record rec;
-	zassert_ok(type2_format(bytes,sizeof(bytes),&rec));
-	zassert_ok(spool_tag_open(bytes,sizeof(bytes),&tag));
+	zassert_ok(type2_format(bytes, sizeof(bytes), &rec));
+	zassert_ok(spool_tag_open(bytes, sizeof(bytes), &tag));
 }
-ZTEST_SUITE(ntag,NULL,NULL,fresh,NULL,NULL);
+ZTEST_SUITE(ntag, NULL, NULL, fresh, NULL, NULL);
 ZTEST(ntag, test_metadata_round_trip)
 {
-	uint8_t blue[]={0,0x40,0xff};
-	zassert_ok(spool_set_bytes(&tag,SPOOL_COLOR,blue,3));
-	zassert_ok(spool_set_bytes(&tag,SPOOL_NAME,"Test",4));
-	zassert_ok(spool_set_bytes(&tag,SPOOL_BRAND,"Lab",3));
-	zassert_ok(spool_set_number(&tag,SPOOL_TYPE,1));
-	zassert_ok(spool_set_number(&tag,SPOOL_DIAMETER,1.75));
-	zassert_ok(spool_set_number(&tag,SPOOL_NOZZLE_MIN,210));
-	zassert_ok(spool_set_number(&tag,SPOOL_BED_MAX,65));
-	zassert_ok(spool_tag_open(bytes,sizeof(bytes),&tag));
+	uint8_t blue[] = {0, 0x40, 0xff};
+	zassert_ok(spool_set_bytes(&tag, SPOOL_COLOR, blue, 3));
+	zassert_ok(spool_set_bytes(&tag, SPOOL_NAME, "Test", 4));
+	zassert_ok(spool_set_bytes(&tag, SPOOL_BRAND, "Lab", 3));
+	zassert_ok(spool_set_number(&tag, SPOOL_TYPE, 1));
+	zassert_ok(spool_set_number(&tag, SPOOL_DIAMETER, 1.75));
+	zassert_ok(spool_set_number(&tag, SPOOL_NOZZLE_MIN, 210));
+	zassert_ok(spool_set_number(&tag, SPOOL_BED_MAX, 65));
+	zassert_ok(spool_tag_open(bytes, sizeof(bytes), &tag));
 	double v;
-	zassert_ok(spool_tag_number(tag.main,SPOOL_DIAMETER,&v)); zassert_true(v==1.75);
+	zassert_ok(spool_tag_number(tag.main, SPOOL_DIAMETER, &v));
+	zassert_true(v == 1.75);
 	struct tag_slice s;
-	zassert_ok(spool_tag_bytes(tag.main,SPOOL_COLOR,false,&s)); zassert_equal(s.size,3);
-	zassert_mem_equal(s.data,blue,3);
+	zassert_ok(spool_tag_bytes(tag.main, SPOOL_COLOR, false, &s));
+	zassert_equal(s.size, 3);
+	zassert_mem_equal(s.data, blue, 3);
 }
 ZTEST(ntag, test_scale_independent_remaining)
 {
-	zassert_equal(spool_set_remaining(&tag,800),-ENOENT);
-	zassert_ok(spool_set_number(&tag,SPOOL_NOMINAL,1000));
-	zassert_ok(spool_set_number(&tag,SPOOL_FULL,990));
-	zassert_ok(spool_set_number(&tag,SPOOL_EMPTY,200));
-	zassert_ok(spool_set_remaining(&tag,820));
+	zassert_equal(spool_set_remaining(&tag, 800), -ENOENT);
+	zassert_ok(spool_set_number(&tag, SPOOL_NOMINAL, 1000));
+	zassert_ok(spool_set_number(&tag, SPOOL_FULL, 990));
+	zassert_ok(spool_set_number(&tag, SPOOL_EMPTY, 200));
+	zassert_ok(spool_set_remaining(&tag, 820));
 	double v;
-	zassert_ok(spool_get_remaining(&tag,&v)); zassert_true(v==620);
-	zassert_ok(spool_tag_number(tag.aux,0,&v)); zassert_true(v==370);
-	zassert_equal(spool_set_remaining(&tag,199),-ERANGE);
-	zassert_equal(spool_set_remaining(&tag,1191),-ERANGE);
+	zassert_ok(spool_get_remaining(&tag, &v));
+	zassert_true(v == 620);
+	zassert_ok(spool_tag_number(tag.aux, 0, &v));
+	zassert_true(v == 370);
+	zassert_equal(spool_set_remaining(&tag, 199), -ERANGE);
+	zassert_equal(spool_set_remaining(&tag, 1191), -ERANGE);
 }
 ZTEST(ntag, test_unknown_fields_and_neighbor_records)
 {
-	const uint8_t map[]={0xa2,0x18,100,0x82,0x42,0xf1,0xf2,0x21,8,0};
-	memcpy(tag.main.data,map,sizeof(map));
-	zassert_ok(spool_set_number(&tag,SPOOL_TYPE,1));
-	zassert_ok(spool_set_number(&tag,SPOOL_TYPE,2));
-	zassert_mem_equal(tag.main.data+1,map+1,sizeof(map)-1);
-	memmove(bytes+4,bytes,sizeof(bytes)-4);
-	memcpy(bytes,(uint8_t[]){0xfd,2,0xab,0xcd},4);
-	zassert_ok(spool_tag_open(bytes,sizeof(bytes),&tag));
-	zassert_ok(spool_set_number(&tag,SPOOL_FULL,1000));
-	zassert_equal(bytes[2],0xab);
+	const uint8_t map[] = {0xa2, 0x18, 100, 0x82, 0x42, 0xf1, 0xf2, 0x21, 8, 0};
+	memcpy(tag.main.data, map, sizeof(map));
+	zassert_ok(spool_set_number(&tag, SPOOL_TYPE, 1));
+	zassert_ok(spool_set_number(&tag, SPOOL_TYPE, 2));
+	zassert_mem_equal(tag.main.data + 1, map + 1, sizeof(map) - 1);
+	memmove(bytes + 4, bytes, sizeof(bytes) - 4);
+	memcpy(bytes, (uint8_t[]){0xfd, 2, 0xab, 0xcd}, 4);
+	zassert_ok(spool_tag_open(bytes, sizeof(bytes), &tag));
+	zassert_ok(spool_set_number(&tag, SPOOL_FULL, 1000));
+	zassert_equal(bytes[2], 0xab);
 }
 ZTEST(ntag, test_malformed_and_protected)
 {
 	struct tag_record rec;
-	zassert_equal(type2_format(bytes,sizeof(bytes),&rec),-EEXIST);
-	zassert_equal(type2_find(bytes,8,&rec),-EBADMSG);
-	tag.main.data[0]=0xa2;
-	tag.main.data[3]=SPOOL_PROTECTION;
-	tag.main.data[4]=1;
-	zassert_equal(spool_set_number(&tag,SPOOL_TYPE,1),-EACCES);
-	tag.main.data[4]=0;
-	tag.main.data[0]=0xff;
-	zassert_equal(spool_tag_open(bytes,sizeof(bytes),&tag),-EBADMSG);
-	memset(bytes,0,sizeof(bytes)); bytes[0]=3; bytes[1]=255; bytes[2]=255; bytes[3]=255;
-	zassert_equal(type2_find(bytes,sizeof(bytes),&rec),-EBADMSG);
+	zassert_equal(type2_format(bytes, sizeof(bytes), &rec), -EEXIST);
+	zassert_equal(type2_find(bytes, 8, &rec), -EBADMSG);
+	tag.main.data[0] = 0xa2;
+	tag.main.data[3] = SPOOL_PROTECTION;
+	tag.main.data[4] = 1;
+	zassert_equal(spool_set_number(&tag, SPOOL_TYPE, 1), -EACCES);
+	tag.main.data[4] = 0;
+	tag.main.data[0] = 0xff;
+	zassert_equal(spool_tag_open(bytes, sizeof(bytes), &tag), -EBADMSG);
+	memset(bytes, 0, sizeof(bytes));
+	bytes[0] = 3;
+	bytes[1] = 255;
+	bytes[2] = 255;
+	bytes[3] = 255;
+	zassert_equal(type2_find(bytes, sizeof(bytes), &rec), -EBADMSG);
 }
 ZTEST(ntag, test_resume_only_matching_blank_format)
 {
-	struct tag_record rec=tag.record;
-	bytes[1]=0;
-	memset(bytes+8,0,4);
-	zassert_ok(type2_format(bytes,sizeof(bytes),&rec));
-	bytes[1]=0; bytes[15]^=0x42;
-	zassert_equal(type2_format(bytes,sizeof(bytes),&rec),-EEXIST);
+	struct tag_record rec = tag.record;
+	bytes[1] = 0;
+	memset(bytes + 8, 0, 4);
+	zassert_ok(type2_format(bytes, sizeof(bytes), &rec));
+	bytes[1] = 0;
+	bytes[15] ^= 0x42;
+	zassert_equal(type2_format(bytes, sizeof(bytes), &rec), -EEXIST);
+}
+
+#include "scale_trigger.h"
+ZTEST(ntag, test_weight_mount_hysteresis)
+{
+	struct mount_state state = {0};
+	zassert_equal(mount_observe(&state, true, 820, 0), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 822, 2000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 819, 4000), MOUNT_SCAN);
+	for (int i = 0; i < 5; ++i) {
+		zassert_equal(mount_observe(&state, true, 815 - i, 6000 + i * 2000), MOUNT_NONE);
+	}
+	zassert_equal(mount_observe(&state, true, 4, 16000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, false, 0, 18000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 2, 20000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 4, 22000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 2, 24000), MOUNT_REMOVED);
+	zassert_equal(mount_observe(&state, true, 705, 26000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 703, 28000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 704, 30000), MOUNT_SCAN);
+}
+
+/* Official encode_decode/02 NDEF message, without the NFC-V capability
+ * container. Copyright 2025 PRUSA RESEARCH A.S. (MIT; see docs/ntag215.md). */
+ZTEST(ntag,test_official_payload_with_uri_and_unknown_keys)
+{
+	static const char vector[] =
+		"03ff012f910117550433647461672e6f72672f732f3761623261636235303952"
+		"1cf56170706c69636174696f6e2f766e642e6f70656e7072696e74746167a102"
+		"18d2bf041b000007d0fcab465c056a37616232616362353039080009010a6e50"
+		"455447204a657420426c61636b0b6950727573616d656e740e1a68c01ae71019"
+		"03e81119041a12190118134324292a181c9fff181df93d14182218f018231901"
+		"04182418aa182518461826185a1827121828183c18291823182a1840182b18c8"
+		"182c1864182d1834ff0000000000000000000000000000000000000000000000"
+		"0000000000000000000000000000000000000000000000000000000000000000"
+		"00000000000000000000000000000000a0000000000000000000000000000000"
+		"00000000000000000000000000000000000000fe"
+	;
+	memset(bytes,0,sizeof(bytes));
+	zassert_true(hex2bin(vector,sizeof(vector)-1,bytes,sizeof(bytes))>0);
+	zassert_ok(spool_tag_open(bytes,sizeof(bytes),&tag));
+	zassert_equal(tag.record.length_bytes,3);
+	struct tag_slice name;
+	zassert_ok(spool_tag_bytes(tag.main,SPOOL_NAME,true,&name));
+	zassert_equal(name.size,14); zassert_mem_equal(name.data,"PETG Jet Black",14);
+	double v;
+	zassert_ok(spool_tag_number(tag.main,SPOOL_FULL,&v)); zassert_true(v==1050);
+	zassert_ok(spool_set_remaining(&tag,900));
+	zassert_ok(spool_get_remaining(&tag,&v)); zassert_true(v==620);
+	zassert_equal(bytes[4],0x91); /* Earlier URI record keeps MB. */
 }

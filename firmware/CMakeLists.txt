@@ -22,3 +22,7 @@ if(CONFIG_DRYSPOOL_CLOUD)
     message(WARNING "No Memfault project key configured. For release checks, build with -DEXTRA_CONF_FILE=<absolute path to firmware/local.conf>.")
   endif()
 endif()
+
+if(CONFIG_DRYSPOOL_NFC)
+  add_subdirectory(src/nfc)
+endif()

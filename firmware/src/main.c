@@ -8,6 +8,9 @@
 #include "control/fan.h"
 #include "spool/profile.h"
 #include "readings.h"
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+#include "nfc/scale_adapter.h"
+#endif
 #include "sensors/scale.h"
 #ifdef CONFIG_SAMPLE_MEMFAULT_FOTA
 #include "ota/trial_image.h"
@@ -111,6 +114,16 @@ int main(void)
 
 		update_environment(&sample, &profile, &fan_on);
 		update_weight(&sample, &profile, revision);
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+		/* Evaluate gross mass with the installed platform tare and both
+		 * gains. This local copy does not change the saved spool profile. */
+		int32_t gross=0;
+		profile.empty_g=0;
+		bool valid=sample.raw_valid && profile_get(&(struct profile){0})==revision &&
+			!profile_filament_g(&profile,sample.raw_counts,&gross);
+		int tagged=nfc_observe_weight(valid,gross);
+		if (tagged>=0) { sample.grams_valid=true; sample.filament_g=tagged; }
+#endif
 		dryspool_publish_sample(&sample);
 #ifdef CONFIG_SAMPLE_MEMFAULT_FOTA
 		trial_image_check(storage_ready && sample.env_valid && sample.raw_valid && sample.fan_valid);
