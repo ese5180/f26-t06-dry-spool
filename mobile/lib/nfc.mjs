@@ -1,6 +1,6 @@
 import {randomInt} from 'node:crypto';
 import {ApiError} from './http.mjs';
-import {savedFilament} from './filament.mjs';
+import {currentFilament, savedFilament} from './filament.mjs';
 
 import {materialTypes} from './tag-materials.mjs';
 
@@ -34,7 +34,7 @@ export async function commandTag(serial, input, read, clock = Date.now) {
     command.uid = tag.uid;
   }
   if (op === 'write') {
-    const profile = savedFilament(shadow.desired?.config?.filament);
+    const profile = currentFilament(shadow.desired?.config);
     if (!profile || !profile.colorHex) throw new ApiError(400,'Save a filament profile with a color swatch first.');
     const type = Object.entries(materialTypes).find(([,name]) => name === profile.material.toUpperCase());
     if (!type) throw new ApiError(400,'Choose a specific supported material for the tag.');
@@ -43,4 +43,52 @@ export async function commandTag(serial, input, read, clock = Date.now) {
   }
   await read(serial,{desired:{config:{nfc:command}}});
   return {request:command.request,expires:command.expires};
+}
+
+const errors = {
+  absent: 'No tag found. Place one tag on the reader and try again.',
+  changed: 'The tag changed. Read the current tag before writing.',
+  expired: 'The command expired. Try again.',
+  busy: 'Reader busy. Leave one tag on the reader and try again.',
+  locked: 'This tag is write-protected.',
+  unsupported: 'This tag format is unsupported.'
+};
+
+export async function performTagAction(serial, input, read, clock = Date.now,
+  delay = ms => new Promise(resolve => setTimeout(resolve, ms))) {
+  const importing = input?.op === 'read';
+  const started = clock();
+  const command = await commandTag(serial, importing ? {op:'scan'} : input, read, clock);
+  if (!importing && input?.wait !== true) return command;
+
+  while (clock() < command.expires * 1000 + 3000) {
+    await delay(1500);
+    const shadow = await read(serial);
+    const config = shadow.desired?.config;
+    if (config?.nfc?.request !== command.request) {
+      if (config?.nfc?.expires > command.expires) throw new ApiError(409, 'Another tag operation started. Read again.');
+      continue;
+    }
+    const tag = tagState(shadow, clock());
+    if (tag?.request !== command.request) continue;
+    if (tag.outcome !== 'ok') throw new ApiError(409, errors[tag.outcome] || 'Tag operation failed. Try again.');
+    if (!importing) {
+      const brandKept = input.op === 'write' && !config.nfc.brand && Boolean(tag.brand);
+      return {...command, state:tag.state, brandKept};
+    }
+    if (tag.state === 'blank') return {...command, state:'blank'};
+    if (tag.state !== 'ready' || !tag.uid) throw new ApiError(409, 'Tag changed. Read again.');
+    const colorHex = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(tag.color) ? tag.color.slice(0,7).toUpperCase() : '';
+    if (!(tag.material || tag.name || colorHex || tag.brand)) return {...command, state:'empty'};
+    const profile = savedFilament({material:tag.material || tag.name, brand:tag.brand, color:colorHex,
+      colorHex, source:'tag', version:1, updatedMs:started});
+    if (!profile) throw new ApiError(422, 'The tag has invalid filament information.');
+    if ((currentFilament(config)?.updatedMs || 0) >= started) {
+      throw new ApiError(409, 'The filament profile changed during the read. Read again to replace it.');
+    }
+    // Keep imports separate so a slow device receipt cannot overwrite a newer manual edit.
+    await read(serial, {desired:{config:{readFilament:profile}}});
+    return {...command, state:'ready', profile};
+  }
+  throw new ApiError(504, 'No confirmation from the box. Read again to check the tag.');
 }

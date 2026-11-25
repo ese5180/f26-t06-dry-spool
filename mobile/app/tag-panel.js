@@ -2,42 +2,47 @@
 import {useState} from 'react';
 import {api} from './client-api';
 
-const outcomes = {absent:'No tag found. Hold a single tag flat against the antenna and scan again.',
-  changed:'The tag changed. Scan it again.', expired:'The request expired. Try again.',
-  busy:'The reader is busy. Try again.', locked:'This tag is write-protected.',
-  unsupported:'The reader could not use this tag format.', failed:'The operation failed. Hold the spool still and scan again.'};
-
-export default function TagPanel({box,connected,reload}) {
-  const [sent,setSent]=useState(null), [error,setError]=useState(''), [sending,setSending]=useState(false);
-  const tag=box.nfc;
+export default function TagPanel({box, profile, onRead, editing, busy, setBusy, connected, reload}) {
+  const [status, setStatus] = useState('');
+  const tag = box.nfc;
   if (!tag) return null;
-  const confirmed=sent && sent.request===tag.request;
-  const localPending=sent && !confirmed && sent.expires*1000>Date.now();
-  const disabled=!connected || sending || tag.pending || localPending;
+  const blank = tag.state === 'blank';
+  const needsRead = !blank && (tag.state !== 'ready' || !tag.uid);
+  const disabled = editing || busy || tag.pending || !connected;
+
   async function run(op) {
-    setError(''); setSending(true);
+    setBusy(true);
+    setStatus(op === 'read' ? 'Reading tag…' : op === 'init' ? 'Initializing tag…' : 'Writing to tag…');
     try {
-      const {payload}=await api('/api/devices/'+encodeURIComponent(box.serial)+'/nfc',{op,uid:tag.uid});
-      setSent({...payload,op}); reload();
-    } catch (err) { setError(err.message); } finally { setSending(false); }
+      const {payload} = await api('/api/devices/' + encodeURIComponent(box.serial) + '/nfc',
+        {op, uid:tag.uid, wait:true}, AbortSignal.timeout(80000));
+      if (payload.profile) onRead(payload.profile);
+      if (op === 'read') {
+        setStatus(payload.profile ? 'Filament updated from tag.' : payload.state === 'blank'
+          ? 'Blank tag. Initialize it to write filament.' : 'No filament details on this tag.');
+      } else {
+        setStatus(op === 'init' ? 'Tag initialized. You can now write filament.' : payload.brandKept
+          ? 'Tag updated. Existing brand kept because the saved brand is empty.' : 'Tag updated and verified.');
+      }
+    } catch (error) {
+      setStatus(error.message);
+    } finally {
+      setBusy(false);
+      reload();
+    }
   }
-  const action=tag.state==='blank' ? 'init' : 'write';
-  const message=confirmed ? (tag.outcome==='ok' ?
-    ({scan:'Scan complete.',init:'Tag initialized and verified.',write:'Filament written and verified.'}[sent.op]) :
-    outcomes[tag.outcome]) : localPending || tag.pending ? 'Waiting for the box…' :
-    sent ? 'No confirmation received. Scan again to check the tag.' : outcomes[tag.state];
+
+  const hint = editing ? 'Save or cancel your filament edits first.' : !connected ? 'Box offline.'
+    : status || (tag.pending ? 'Waiting for the box…' : needsRead ? 'Place one tag on the reader.'
+    : blank ? 'Blank tag. Initialize it to write filament.' : !profile?.colorHex ? 'Save a material and swatch to write.' : '');
   return <section className="box spool-panel" aria-label="Spool tag">
-    <div className="section-title"><h3>Spool tag</h3>
-      <button type="button" className="edit-profile" disabled={!!disabled} onClick={()=>run('scan')}>Scan tag</button></div>
-    {tag.uid && <p>Last scanned tag · <code>{tag.uid.toUpperCase()}</code></p>}
-    {tag.state==='ready' && <p>{[tag.material || tag.name,tag.brand,tag.color,tag.remaining!==null ? tag.remaining+' g remaining' : ''].filter(Boolean).join(' · ') || 'No filament details on this tag yet.'}</p>}
-    {tag.state==='idle' && <p>Place one NTAG215 on the reader and select Scan tag.</p>}
-    {['blank','ready'].includes(tag.state) && <>
-      <p>{action==='init' ? 'Set up this empty tag for filament.' : 'Write the saved profile’s material, color swatch and brand to this tag.'}</p>
-      <button type="button" className="primary-action" disabled={!!disabled || (action==='write' && !box.spool?.colorHex)}
-        onClick={()=>run(action)}>{action==='init' ? 'Initialize blank tag' : 'Write saved profile to tag'}</button>
-      {action==='write' && !box.spool?.colorHex && <p>Use Edit filament to save a material and color swatch first.</p>}
-    </>}
-    {(error || message) && <p role="status">{error || message}</p>}
+    <div className="section-title"><h3>Spool tag</h3></div>
+    <div className="tag-actions">
+      <button type="button" className="primary-action tag-read" disabled={disabled}
+        onClick={() => run('read')}>Read from tag</button>
+      <button type="button" className="primary-action" disabled={disabled || needsRead || (!blank && !profile?.colorHex)}
+        onClick={() => run(blank ? 'init' : 'write')}>{blank ? 'Initialize tag' : 'Write to tag'}</button>
+    </div>
+    <p className="tag-status" role="status">{hint}</p>
   </section>;
 }

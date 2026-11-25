@@ -48,6 +48,11 @@ function Box({ data, networkError, now, reload, openSettings }) {
   const [sending, setSending] = useState(false);
   const [command, setCommand] = useState(null);
   const [error, setError] = useState("");
+  const [editingFilament, setEditingFilament] = useState(false);
+  const [tagBusy, setTagBusy] = useState(false);
+  const [recentProfile, setRecentProfile] = useState(null);
+  const profile = recentProfile && recentProfile.updatedMs > (data.spool?.updatedMs || 0)
+    ? recentProfile : data.spool;
   const timestamp = data?.ts;
   const age = now - timestamp;
   const fresh = Number.isFinite(timestamp) && timestamp > 0 && age >= -10_000 && age < controlAge;
@@ -99,8 +104,10 @@ function Box({ data, networkError, now, reload, openSettings }) {
       </dl>
     </div>
     <div className="device-panels">
-    <FilamentPanel box={data} connected={connected} reload={reload} />
-    <TagPanel box={data} connected={connected} reload={reload} />
+    <FilamentPanel box={data} profile={profile} onSave={setRecentProfile} editing={editingFilament}
+      setEditing={setEditingFilament} tagBusy={tagBusy || data.nfc?.pending} connected={connected} reload={reload} />
+    <TagPanel box={data} profile={profile} onRead={setRecentProfile} editing={editingFilament}
+      busy={tagBusy} setBusy={setTagBusy} connected={connected} reload={reload} />
     <section className="box controls">
       <div className="controlheading"><h3>Fan mode</h3><span>Fan {connected ? output.toLowerCase() : "state unknown"}</span></div>
       <div className="segments" role="group" aria-label={label + " fan controls"}>

@@ -240,3 +240,9 @@ h3 { font-size: 25px; font-weight: 600; margin: 0 }
 @media (prefers-reduced-motion: no-preference) {
   button, a, select { transition: background-color .15s, border-color .15s, color .15s }
 }
+
+.tag-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 12px; margin-top: 20px }
+.tag-actions button { min-height: 54px; font-size: 16px }
+.tag-actions .tag-read { background: transparent; color: var(--orange); border-color: var(--orange) }
+.tag-actions .tag-read:hover:enabled { background: #ff823b16 }
+.tag-status { min-height: 1.4em; margin: 12px 0 0; color: var(--muted); font-size: 14px }

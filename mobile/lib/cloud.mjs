@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { ApiError } from './http.mjs';
 import { validSerial } from './ownership.mjs';
-import { filamentProfile, savedFilament } from './filament.mjs';
+import { filamentProfile, currentFilament } from './filament.mjs';
 
 import {tagState} from './nfc.mjs';
 
@@ -19,7 +19,7 @@ export function device(slot, shadow, now = Date.now()) {
     !(ack?.request === desired.request && ack.mode === desired.mode && ack.expires === desired.expires));
   const env = sample.env_valid === true;
   const fan = sample.fan_valid === true && typeof sample.fan_on === 'boolean' ? sample.fan_on : null;
-  const spool = savedFilament(shadow.desired?.config?.filament);
+  const spool = currentFilament(shadow.desired?.config);
   return {
     slot, device: 'DrySpool ' + slot, ts, online, pending, desired: desired?.mode ?? null,
     desiredId: desired?.request ?? null,

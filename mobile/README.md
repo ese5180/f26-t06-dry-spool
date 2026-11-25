@@ -33,7 +33,7 @@ when a fresh reading is available. Custom materials do not receive guessed limit
 
 ### Physical spool tags
 
-On NFC-enabled boxes, **Spool tag** shows the result of the last physical scan. Scan one NTAG215, initialize it if empty, then use **Write saved profile to tag** to transfer the saved material, swatch and brand. The action requires ownership, a fresh box report and the expected tag UID. The box reports completion after read-back. See the [reader setup and hardware checks](../docs/ntag215.md).
+On NFC-enabled boxes, **Read from tag** copies the confirmed tag material, color and brand into the selected box’s Filament profile. A successful read persists across refreshes. A blank tag offers **Initialize tag** and leaves the profile in place. **Write to tag** copies the saved profile to the scanned UID and verifies the write on the box. Weight is preserved. A color swatch is identified by its hex value. Save or cancel an open edit to enable the tag buttons. See the [reader setup and hardware checks](../docs/ntag215.md).
 
 ## Configure a development or staging instance
 

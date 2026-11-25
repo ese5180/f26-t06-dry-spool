@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {commandTag,tagState} from '../lib/nfc.mjs';
+import {commandTag,tagState,performTagAction} from '../lib/nfc.mjs';
+import {currentFilament} from '../lib/filament.mjs';
 const now = 1800000000000, uid = '04010203040506';
 function shadow() {
   return {reported:{dryspool:{sample_ms:now,nfc_ms:now},nfc:{api:1,uid,state:'ready',type:1,color:'#102030',remaining:620}},
@@ -32,4 +33,49 @@ test('a blank scan can initialize and a missing swatch cannot write',async()=>{
   assert.ok((await commandTag('box',{op:'init',uid},async()=>s,()=>now)).request);
   s.reported.nfc.state='ready'; s.desired.config.filament.colorHex='';
   await assert.rejects(commandTag('box',{op:'write',uid},async()=>s,()=>now),{status:400});
+});
+
+function deviceReceipt(state, outcome = 'ok', onPoll = () => {}) {
+  const s = shadow();
+  s.desired.config.filament.updatedMs--;
+  s.desired.config.filament.colorHex = '#888888';
+  let time = now;
+  async function read(_, patch) {
+    if (patch) Object.assign(s.desired.config, patch.desired.config);
+    return structuredClone(s);
+  }
+  async function delay(ms) {
+    time += ms;
+    Object.assign(s.reported.nfc, {state, outcome, request:s.desired.config.nfc.request});
+    onPoll(s);
+  }
+  return {s, run: input => performTagAction('box', input, read, () => time, delay)};
+}
+
+test('Read imports only the confirmed physical profile, clearing the old color label and preserving weight', async () => {
+  const {s,run} = deviceReceipt('ready');
+  const result = await run({op:'read'});
+  assert.deepEqual(result.profile, {material:'PETG',brand:'',color:'#102030',colorHex:'#102030',
+    source:'tag',version:1,updatedMs:now});
+  assert.deepEqual(currentFilament(s.desired.config),result.profile);
+  assert.equal(s.reported.nfc.remaining,620);
+  s.desired.config.filament.updatedMs = now+1000;
+  assert.equal(currentFilament(s.desired.config).colorHex,'#888888');
+  await run({op:'write',uid,wait:true});
+  assert.deepEqual(Object.keys(s.desired.config.nfc).sort(), ['op','request','expires','uid','type','name','color','brand'].sort());
+  assert.equal(s.desired.config.nfc.color,'#888888');
+});
+
+test('blank, empty, absent and interrupted reads leave the saved profile intact', async () => {
+  const blank = deviceReceipt('blank');
+  assert.equal((await blank.run({op:'read'})).state,'blank');
+  const empty = deviceReceipt('ready','ok',s=>Object.assign(s.reported.nfc,{type:-1,color:'',name:'',brand:''}));
+  assert.equal((await empty.run({op:'read'})).state,'empty');
+  const absent = deviceReceipt('absent','absent');
+  await assert.rejects(absent.run({op:'read'}),{status:409});
+  const stale = deviceReceipt('ready','ok',s=>{s.reported.nfc.request=123.5;});
+  await assert.rejects(stale.run({op:'read'}),{status:504});
+  const edited = deviceReceipt('ready','ok',s=>{s.desired.config.filament.updatedMs=now+1;});
+  await assert.rejects(edited.run({op:'read'}),{status:409});
+  for (const {s} of [blank,empty,absent,stale,edited]) assert.equal(s.desired.config.readFilament,undefined);
 });
