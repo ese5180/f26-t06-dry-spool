@@ -70,6 +70,9 @@ static void describe(struct spool_tag *tag, struct nfc_result *r)
 {
 	r->formatted = true;
 	r->type = number_or_absent(tag->main, SPOOL_TYPE);
+	r->nominal_g = r->tare_g = -1;
+	(void)spool_tag_number(tag->main, SPOOL_NOMINAL, &r->nominal_g);
+	(void)spool_tag_number(tag->main, SPOOL_EMPTY, &r->tare_g);
 	r->empty_g = number_or_absent(tag->main, SPOOL_EMPTY);
 	r->full_g = number_or_absent(tag->main, SPOOL_FULL);
 	if (r->full_g < 0) {
@@ -145,6 +148,9 @@ static int run(const struct nfc_request *req, struct nfc_result *out)
 			const struct nfc_edit *e = &req->edits[i];
 			rc = e->bytes ? spool_set_bytes(&model, e->key, e->bytes, e->length)
 				      : spool_set_number(&model, e->key, e->number);
+		}
+		if (!rc) {
+			rc = spool_validate_temperatures(&model);
 		}
 		break;
 	case NFC_GROSS:

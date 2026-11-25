@@ -140,3 +140,20 @@ ZTEST(ntag,test_official_payload_with_uri_and_unknown_keys)
 	zassert_ok(spool_get_remaining(&tag,&v)); zassert_true(v==620);
 	zassert_equal(bytes[4],0x91); /* Earlier URI record keeps MB. */
 }
+
+ZTEST(ntag, test_profile_edits_preserve_measured_weight_and_validate_ranges)
+{
+	double remaining;
+	zassert_ok(spool_set_number(&tag, SPOOL_NOMINAL, 1000));
+	zassert_ok(spool_set_number(&tag, SPOOL_EMPTY, 200));
+	zassert_ok(spool_set_remaining(&tag, 820));
+	zassert_ok(spool_set_number(&tag, SPOOL_NOMINAL, 750));
+	zassert_equal(spool_set_number(&tag, SPOOL_NOMINAL, 500), -ERANGE);
+	zassert_ok(spool_get_remaining(&tag, &remaining));
+	zassert_true(remaining == 620);
+	zassert_ok(spool_set_number(&tag, SPOOL_NOZZLE_MIN, 235));
+	zassert_ok(spool_set_number(&tag, SPOOL_NOZZLE_MAX, 245));
+	zassert_ok(spool_validate_temperatures(&tag));
+	zassert_ok(spool_set_number(&tag, SPOOL_NOZZLE_MAX, 210));
+	zassert_equal(spool_validate_temperatures(&tag), -ERANGE);
+}

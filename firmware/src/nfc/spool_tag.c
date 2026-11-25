@@ -247,7 +247,36 @@ int spool_set_number(struct spool_tag *tag, enum spool_key key, double v)
 		return -EINVAL;
 	}
 	int rc = writable(tag);
-	return rc ? rc : put_number(tag->main, key, v);
+	if (rc) {
+		return rc;
+	}
+	/* Changing the labeled capacity must not change the last measured remainder.
+	 * An actual full weight, when present, already takes precedence. */
+	double actual, remaining;
+	if (key == SPOOL_NOMINAL &&
+	    spool_tag_number(tag->main, SPOOL_FULL, &actual) == -ENOENT &&
+	    !spool_get_remaining(tag, &remaining)) {
+		if (v < remaining) {
+			return -ERANGE;
+		}
+		rc = put_number(tag->main, key, v);
+		return rc ? rc : put_number(tag->aux, 0, v - remaining);
+	}
+	return put_number(tag->main, key, v);
+}
+
+int spool_validate_temperatures(const struct spool_tag *tag)
+{
+	const unsigned pairs[][2] = {{SPOOL_NOZZLE_MIN, SPOOL_NOZZLE_MAX},
+				     {SPOOL_BED_MIN, SPOOL_BED_MAX}};
+	for (size_t i = 0; i < 2; i++) {
+		double low, high;
+		if (!spool_tag_number(tag->main, pairs[i][0], &low) &&
+		    !spool_tag_number(tag->main, pairs[i][1], &high) && low > high) {
+			return -ERANGE;
+		}
+	}
+	return 0;
 }
 
 int spool_set_bytes(struct spool_tag *tag, enum spool_key key, const void *value, size_t size)

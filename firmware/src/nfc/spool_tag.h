@@ -32,5 +32,6 @@ int spool_tag_number(struct tag_slice map, unsigned key, double *value);
 int spool_tag_bytes(struct tag_slice map, unsigned key, bool text, struct tag_slice *value);
 int spool_set_number(struct spool_tag *tag, enum spool_key key, double value);
 int spool_set_bytes(struct spool_tag *tag, enum spool_key key, const void *value, size_t size);
+int spool_validate_temperatures(const struct spool_tag *tag);
 int spool_set_remaining(struct spool_tag *tag, double gross_g);
 int spool_get_remaining(struct spool_tag *tag, double *value);

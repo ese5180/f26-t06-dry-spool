@@ -12,7 +12,16 @@ static unsigned last_revision;
 static bool advertised;
 static struct nfc_result command_result;
 
-static int parse_write(const cJSON *cmd, struct nfc_edit edits[4], uint8_t color[3], size_t *count)
+static const struct {
+	const char *field;
+	enum spool_key key;
+} specs[] = {
+	{"nominalG", SPOOL_NOMINAL}, {"emptyG", SPOOL_EMPTY}, {"diameter", SPOOL_DIAMETER},
+	{"nozzleMin", SPOOL_NOZZLE_MIN}, {"nozzleMax", SPOOL_NOZZLE_MAX},
+	{"bedMin", SPOOL_BED_MIN}, {"bedMax", SPOOL_BED_MAX}
+};
+
+static int parse_write(const cJSON *cmd, struct nfc_edit edits[4 + ARRAY_SIZE(specs)], uint8_t color[3], size_t *count)
 {
 	const cJSON *type = cJSON_GetObjectItemCaseSensitive(cmd, "type");
 	const char *hex = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(cmd, "color"));
@@ -31,6 +40,22 @@ static int parse_write(const cJSON *cmd, struct nfc_edit edits[4], uint8_t color
 	if (brand && *brand) {
 		edits[(*count)++] = (struct nfc_edit){
 			.key = SPOOL_BRAND, .bytes = brand, .length = strlen(brand)};
+	}
+	const cJSON *values = cJSON_GetObjectItemCaseSensitive(cmd, "specs");
+	if (values && !cJSON_IsObject(values) && !cJSON_IsNull(values)) {
+		return -EINVAL;
+	}
+	for (size_t i = 0; i < ARRAY_SIZE(specs); ++i) {
+		const cJSON *field = cJSON_GetObjectItemCaseSensitive(values, specs[i].field);
+		if (!field || cJSON_IsNull(field)) {
+			continue;
+		}
+		if (!cJSON_IsNumber(field) ||
+		    (specs[i].key == SPOOL_NOMINAL && field->valuedouble < 1)) {
+			return -ERANGE;
+		}
+		edits[(*count)++] = (struct nfc_edit){.key = specs[i].key,
+						     .number = field->valuedouble};
 	}
 	return 0;
 }
@@ -62,7 +87,7 @@ void nfc_shadow_command(const cJSON *cmd)
 		return;
 	}
 	struct nfc_request q = {.action = NFC_SCAN};
-	struct nfc_edit edits[4];
+	struct nfc_edit edits[4 + ARRAY_SIZE(specs)];
 	uint8_t rgb[3], uid[7];
 	command_error = 0;
 	if (strcmp(op, "scan")) {
@@ -95,6 +120,8 @@ static const char *outcome(int error)
 		return "ok";
 	case -ENODEV:
 		return "absent";
+	case -ERANGE:
+		return "range";
 	case -ESTALE:
 		return "changed";
 	case -ETIMEDOUT:
@@ -127,7 +154,7 @@ int nfc_shadow_report(void)
 		bin2hex(r.uid, 7, uid, sizeof(uid));
 	}
 	bool data = rev && !error && r.formatted;
-	bool ok = state && cJSON_AddNumberToObject(state, "api", 1) &&
+	bool ok = state && cJSON_AddNumberToObject(state, "api", 2) &&
 		  cJSON_AddStringToObject(state, "state",
 					  !rev      ? "idle"
 					  : error   ? outcome(error)
@@ -138,6 +165,13 @@ int nfc_shadow_report(void)
 		  cJSON_AddStringToObject(state, "brand", data ? r.brand : "") &&
 		  cJSON_AddStringToObject(state, "color", data ? r.color : "") &&
 		  cJSON_AddNumberToObject(state, "type", data ? r.type : -1) &&
+		  cJSON_AddNumberToObject(state, "nominalG", data ? r.nominal_g : -1) &&
+		  cJSON_AddNumberToObject(state, "emptyG", data ? r.tare_g : -1) &&
+		  cJSON_AddNumberToObject(state, "diameter", data ? r.diameter : -1) &&
+		  cJSON_AddNumberToObject(state, "nozzleMin", data ? r.nozzle_min : -1) &&
+		  cJSON_AddNumberToObject(state, "nozzleMax", data ? r.nozzle_max : -1) &&
+		  cJSON_AddNumberToObject(state, "bedMin", data ? r.bed_min : -1) &&
+		  cJSON_AddNumberToObject(state, "bedMax", data ? r.bed_max : -1) &&
 		  cJSON_AddNumberToObject(state, "remaining", data ? r.remaining_g : -1);
 	if (ok && ack) {
 		cJSON *config = cJSON_AddObjectToObject(root, "config");

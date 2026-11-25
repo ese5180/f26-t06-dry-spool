@@ -25,7 +25,7 @@ struct nfc_result {
 	bool selected, blank, formatted;
 	int type, full_g, empty_g, remaining_g; /* -1 = absent */
 	char name[64], brand[32], color[10];
-	double diameter;
+	double nominal_g, tare_g, diameter;
 	int nozzle_min, nozzle_max, bed_min, bed_max;
 };
 int nfc_execute(const struct nfc_request *request, struct nfc_result *result);
