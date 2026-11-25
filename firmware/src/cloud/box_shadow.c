@@ -48,9 +48,11 @@ static int receive_command(void)
 {
 	cJSON *root;
 	int rc = get_shadow(true, &root);
-	bool changed = fan_config(root) != NULL;
+	bool fan_changed = fan_config(root) != NULL;
+	bool changed = fan_changed;
 #ifdef CONFIG_DRYSPOOL_NFC
-	bool nfc_changed = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root,"config"),"nfc") != NULL;
+	const cJSON *config = cJSON_GetObjectItemCaseSensitive(root, "config");
+	bool nfc_changed = cJSON_GetObjectItemCaseSensitive(config, "nfc") != NULL;
 	changed |= nfc_changed;
 #endif
 	cJSON_Delete(root);
@@ -62,10 +64,12 @@ static int receive_command(void)
 	rc = get_shadow(false, &root);
 	if (!rc) {
 #ifdef CONFIG_DRYSPOOL_NFC
-		if (nfc_changed) nfc_shadow_command(cJSON_GetObjectItemCaseSensitive(
-			cJSON_GetObjectItemCaseSensitive(root,"config"),"nfc"));
+		if (nfc_changed) {
+			config = cJSON_GetObjectItemCaseSensitive(root, "config");
+			nfc_shadow_command(cJSON_GetObjectItemCaseSensitive(config, "nfc"));
+		}
 #endif
-		const cJSON *fan = fan_config(root);
+		const cJSON *fan = fan_changed ? fan_config(root) : NULL;
 		const cJSON *mode = cJSON_GetObjectItemCaseSensitive(fan, "mode");
 		const cJSON *id = cJSON_GetObjectItemCaseSensitive(fan, "request");
 		const cJSON *until = cJSON_GetObjectItemCaseSensitive(fan, "expires");
@@ -93,19 +97,20 @@ static int receive_command(void)
 int dryspool_shadow_sync(void)
 {
 	int rc = receive_command();
-#ifdef CONFIG_DRYSPOOL_NFC
-	if (!rc) rc=nfc_shadow_report();
-#endif
 	if (rc) {
 		return rc;
 	}
+	int nfc_rc = 0;
+#ifdef CONFIG_DRYSPOOL_NFC
+	nfc_rc = nfc_shadow_report();
+#endif
 	struct dryspool_sample s;
 	if (!dryspool_read_latest(&s) || !dryspool_sample_is_fresh(&s, k_uptime_get())) {
-		return 0;
+		return nfc_rc;
 	}
 	int64_t ts = s.uptime_ms;
 	if (date_time_uptime_to_unix_time_ms(&ts)) {
-		return 0;
+		return nfc_rc;
 	}
 	char ack[120] = "";
 	if (expires && s.fan_valid && s.fan_request.id == command.id &&
@@ -116,7 +121,7 @@ int dryspool_shadow_sync(void)
 	}
 	char nfc_stamp[48] = "";
 #ifdef CONFIG_DRYSPOOL_NFC
-	snprintf(nfc_stamp,sizeof(nfc_stamp),"\"nfc_ms\":%lld,",(long long)ts);
+	snprintf(nfc_stamp, sizeof(nfc_stamp), "\"nfc_ms\":%lld,", (long long)ts);
 #endif
 	int n = snprintf(
 		buffer, sizeof(buffer),
@@ -136,5 +141,5 @@ int dryspool_shadow_sync(void)
 	if (!rc && ack[0]) {
 		expires = 0;
 	}
-	return rc;
+	return rc ? rc : nfc_rc;
 }
