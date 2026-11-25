@@ -13,6 +13,7 @@ The local loop in [main.c](src/main.c) reads the sensors, updates the fan and pu
 | Feature | Implementation |
 | --- | --- |
 | Temperature and relative humidity | [BME280 sensor](src/sensors/bme280.c) |
+| NFC spool identity, material and remaining weight | [Independent reader and optional scale trigger](../docs/ntag215.md) |
 | Load cell sampling | [NAU7802 ADC](src/sensors/nau7802.c) |
 | Humidity thresholds and fan output | [Fan hysteresis](src/control/fan.h) and [GPIO driver](src/control/fan.c) |
 | Tare, calibration and conversion to net grams | [Calibration](src/spool/calibration.c) |

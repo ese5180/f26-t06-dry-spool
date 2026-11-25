@@ -31,6 +31,10 @@ to that box; update them when replacing a spool. They are not a spool inventory.
 Storage guidance is shown for supported materials, with humidity warnings only
 when a fresh reading is available. Custom materials do not receive guessed limits.
 
+### Physical spool tags
+
+On NFC-enabled boxes, **Spool tag** shows the result of the last physical scan. Scan one NTAG215, initialize it if empty, then use **Write saved profile to tag** to transfer the saved material, swatch and brand. The action requires ownership, a fresh box report and the expected tag UID. The box reports completion after read-back. See the [reader setup and hardware checks](../docs/ntag215.md).
+
 ## Configure a development or staging instance
 
 1. Prepare a Supabase project with email/password authentication. Apply
