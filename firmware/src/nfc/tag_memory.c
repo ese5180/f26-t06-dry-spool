@@ -147,4 +147,3 @@ int tag_commit_image(const struct ntag215 *tag, const uint8_t expected_uid[7],
 	}
 	return rc;
 }
-
