@@ -67,7 +67,7 @@ The expected result is PETG (enum 1), color #186CB4 and 620 g remaining. The she
 
 ## Using the Dashboard
 
-Sign in to the owner account and open the box detail. **Scan tag** reads the box’s physical reader. **Initialize blank tag** appears after a compatible blank tag is scanned. Use **Edit filament** to save a supported material and a color swatch, then select **Write saved profile to tag**. The backend resolves the saved profile for the authenticated device owner. The box checks the expected UID, performs the write and reports its result. A queued command expires after 45 seconds. The last scanned tag is displayed separately from the editable box profile. A write preserves other tag fields, including weight. An omitted optional brand preserves the tag’s existing brand.
+Sign in to the owner account and open the box detail. **Read from tag** copies the confirmed tag material, color and brand into the selected box’s Filament profile. A successful read persists across refreshes. A blank tag offers **Initialize tag** and leaves the profile in place. **Write to tag** copies the saved profile to the scanned UID and verifies the write on the box. Weight is preserved. A color swatch is identified by its hex value. Save or cancel an open edit to enable the tag buttons. On the current firmware, leaving the optional brand empty preserves an existing brand on the tag.
 
 ## Weight trigger
 
