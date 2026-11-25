@@ -75,8 +75,9 @@ h3 { font-size: 25px; font-weight: 600; margin: 0 }
 .last-report { font-size: 12px; color: var(--muted); border-left: 1px solid var(--line); padding-left: 12px; margin: 0; line-height: 1.5 }
 .device-overview { display: grid; grid-template-columns: minmax(210px, .9fr) minmax(0, 1.5fr); align-items: center; gap: 20px; min-height: 355px; padding: 24px 0 28px }
 .product-view { position: relative; margin: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; align-items: center; background: radial-gradient(ellipse at 50% 77%, #ff823b0c, transparent 65%); min-width: 0 }
-.product-view img { width: 100%; max-width: 370px; height: auto; object-fit: contain; filter: drop-shadow(0 15px 16px #0004) }
-.product-view figcaption { font-size: 10px; color: #8e9891; margin-top: 0 }
+.product-render { position: relative; width: 100%; max-width: 370px; filter: drop-shadow(0 15px 16px #0004) }
+.product-render img { display: block; width: 100%; height: auto }
+.product-render canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 .readings { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 0; min-width: 0 }
 .metric { background: linear-gradient(150deg, #282e2b, #1f2523); border: 1px solid #434d46; border-radius: 12px; padding: 24px 12px 25px; text-align: center; min-width: 0 }
 .metric dt { display: flex; flex-direction: column; align-items: center; gap: 17px; color: #d0d4cd; font-size: 14px; line-height: 1.3 }
@@ -207,8 +208,7 @@ h3 { font-size: 25px; font-weight: 600; margin: 0 }
   .last-report { font-size: 10px; max-width: 100%; padding-left: 10px }
   .device-overview { grid-template-columns: minmax(0,1fr); gap: 15px; min-height: 0; padding: 13px 0 24px }
   .product-view { min-height: 0 }
-  .product-view img { width: min(58%,215px); max-height: 195px; aspect-ratio: 1; object-fit: contain }
-  .product-view figcaption { font-size: 9px; margin-top: 1px }
+  .product-render { width: min(58%,200px) }
   .metric { padding: 16px 9px 17px; border-radius: 9px }
   .metric dt { font-size: 12px; gap: 8px }
   .metric dt .icon { width: 26px; height: 26px; margin-bottom: 2px }

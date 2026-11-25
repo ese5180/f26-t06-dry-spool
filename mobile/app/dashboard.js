@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
+import ProductView from "./product-view";
 import { storageGuidance } from "../lib/storage.mjs";
 import { api } from "./client-api";
 import { Brand, Icon } from "./ui";
@@ -96,7 +96,7 @@ function Box({ data, networkError, now, reload, openSettings }) {
     </div>
     {!connected && timestamp > 0 && <p className="stale-note">Last recorded readings</p>}
     <div className="device-overview">
-      <figure className="product-view"><Image src="/dryspool-carbon.png" width={1268} height={1240} sizes="(max-width: 900px) 260px, 370px" alt="" loading="eager" fetchPriority="high" /><figcaption>Product illustration</figcaption></figure>
+      <ProductView color={profile?.colorHex} />
       <dl className={"readings" + (!connected ? " stale" : "")}>
         <Metric name="Humidity" icon="humidity" value={data?.humidity} unit="% RH" />
         <Metric name="Temperature" icon="temperature" value={data?.temperature} unit="°C" />
