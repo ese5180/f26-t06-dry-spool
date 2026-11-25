@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { ApiError } from './http.mjs';
 import { validSerial } from './ownership.mjs';
-import { filamentProfile, currentFilament } from './filament.mjs';
+import { filamentProfile, currentFilament, shadowProfile } from './filament.mjs';
 
 import {tagState} from './nfc.mjs';
 
@@ -38,7 +38,7 @@ export function device(slot, shadow, now = Date.now()) {
 export async function saveFilament(id, value, read = readShadow, clock = Date.now) {
   const profile = {...filamentProfile(value), source: 'manual', version: 1, updatedMs: clock()};
   // Merge only metadata; never replace fan commands or reported sensor state.
-  await read(id, {desired: {config: {filament: profile}}});
+  await read(id, {desired: {config: {filament: shadowProfile(profile)}}});
   return profile;
 }
 

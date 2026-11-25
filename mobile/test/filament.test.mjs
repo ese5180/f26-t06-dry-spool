@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { device, saveFilament } from '../lib/cloud.mjs';
-import { filamentProfile, savedFilament } from '../lib/filament.mjs';
+import { filamentProfile, savedFilament, shadowProfile } from '../lib/filament.mjs';
 import { PUT } from '../app/api/devices/[serial]/filament/route.js';
 
 const now = 1800000000000;
@@ -81,5 +81,16 @@ test('profile API authenticates, rejects invalid/cross-origin input before cloud
   const {profile}=await response.json();
   assert.equal(profile.source,'manual');
   assert.equal(profile.colorHex,'#123ABC');
-  assert.deepEqual(writes,[{desired:{config:{filament:profile}}}]);
+  assert.deepEqual(writes,[{desired:{config:{filament:shadowProfile(profile)}}}]);
+});
+
+test('specs accept zero degrees, omit empty values and reject invalid numbers and reversed ranges', () => {
+  const profile = {material:'PETG',color:'Blue',productName:'PETG Ocean',diameter:2.85,nominalG:750,bedMin:0};
+  const saved = filamentProfile(profile);
+  assert.equal(saved.bedMin,0);
+  assert.equal(saved.productName,'PETG Ocean');
+  assert.equal(shadowProfile(saved).nozzleMax,null);
+  for (const value of [{emptyG:-1},{diameter:'1.75'},{nozzleMin:255,nozzleMax:225},{bedMin:60.5},{productName:'界'.repeat(22)}]) {
+    assert.throws(() => filamentProfile({...profile,...value}),{status:400});
+  }
 });

@@ -1,15 +1,18 @@
 import {randomInt} from 'node:crypto';
 import {ApiError} from './http.mjs';
-import {currentFilament, savedFilament} from './filament.mjs';
+import {currentFilament, savedFilament, shadowProfile, specifications} from './filament.mjs';
 
 import {materialTypes} from './tag-materials.mjs';
 
 export function tagState(shadow, now = Date.now()) {
   const tag = shadow.reported?.nfc;
   const sample = shadow.reported?.dryspool;
-  if (tag?.api !== 1 || !Number.isSafeInteger(sample?.sample_ms) || sample.nfc_ms !== sample.sample_ms) return null;
+  if (![1,2].includes(tag?.api) || !Number.isSafeInteger(sample?.sample_ms) || sample.nfc_ms !== sample.sample_ms) return null;
   const desired = shadow.desired?.config?.nfc;
   return {
+    specs: tag.api === 2 ? Object.fromEntries(Object.keys(specifications)
+      .filter(key => Number.isFinite(tag[key]) && tag[key] >= specifications[key].min)
+      .map(key => [key,Number(tag[key].toFixed(4))])) : {},
     state: tag.state, uid: /^[0-9a-f]{14}$/i.test(tag.uid) ? tag.uid.toLowerCase() : null,
     name: tag.name || '', brand: tag.brand || '', color: tag.color || '',
     material: materialTypes[tag.type] || null,
@@ -39,13 +42,20 @@ export async function commandTag(serial, input, read, clock = Date.now) {
     const type = Object.entries(materialTypes).find(([,name]) => name === profile.material.toUpperCase());
     if (!type) throw new ApiError(400,'Choose a specific supported material for the tag.');
     if (Buffer.byteLength(profile.brand) > 31) throw new ApiError(400,'Tag brand must fit in 31 UTF-8 bytes.');
-    Object.assign(command,{type:Number(type[0]), name:profile.material, color:profile.colorHex, brand:profile.brand});
+    const keys = Object.keys(specifications);
+    if (shadow.reported.nfc.api === 2) {
+      command.specs = Object.fromEntries(keys.map(key => [key,profile[key] ?? null]));
+    } else if (keys.some(key => profile[key] != null)) {
+      throw new ApiError(409,'Update the box firmware to write weights and print settings.');
+    }
+    Object.assign(command,{type:Number(type[0]), name:profile.productName || tag.name || profile.material, color:profile.colorHex, brand:profile.brand});
   }
   await read(serial,{desired:{config:{nfc:command}}});
   return {request:command.request,expires:command.expires};
 }
 
 const errors = {
+  range: 'Check the spool weights and temperature ranges against the current tag.',
   absent: 'No tag found. Place one tag on the reader and try again.',
   changed: 'The tag changed. Read the current tag before writing.',
   expired: 'The command expired. Try again.',
@@ -79,15 +89,15 @@ export async function performTagAction(serial, input, read, clock = Date.now,
     if (tag.state === 'blank') return {...command, state:'blank'};
     if (tag.state !== 'ready' || !tag.uid) throw new ApiError(409, 'Tag changed. Read again.');
     const colorHex = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(tag.color) ? tag.color.slice(0,7).toUpperCase() : '';
-    if (!(tag.material || tag.name || colorHex || tag.brand)) return {...command, state:'empty'};
-    const profile = savedFilament({material:tag.material || tag.name, brand:tag.brand, color:colorHex,
+    if (!(tag.material || tag.name || colorHex || tag.brand || Object.keys(tag.specs).length)) return {...command, state:'empty'};
+    const profile = savedFilament({material:tag.material || '', productName:tag.name, ...tag.specs, brand:tag.brand, color:colorHex,
       colorHex, source:'tag', version:1, updatedMs:started});
     if (!profile) throw new ApiError(422, 'The tag has invalid filament information.');
     if ((currentFilament(config)?.updatedMs || 0) >= started) {
       throw new ApiError(409, 'The filament profile changed during the read. Read again to replace it.');
     }
     // Keep imports separate so a slow device receipt cannot overwrite a newer manual edit.
-    await read(serial, {desired:{config:{readFilament:profile}}});
+    await read(serial, {desired:{config:{readFilament:shadowProfile(profile)}}});
     return {...command, state:'ready', profile};
   }
   throw new ApiError(504, 'No confirmation from the box. Read again to check the tag.');

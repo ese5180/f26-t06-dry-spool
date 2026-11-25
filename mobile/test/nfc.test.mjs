@@ -79,3 +79,19 @@ test('blank, empty, absent and interrupted reads leave the saved profile intact'
   await assert.rejects(edited.run({op:'read'}),{status:409});
   for (const {s} of [blank,empty,absent,stale,edited]) assert.equal(s.desired.config.readFilament,undefined);
 });
+
+test('extended profiles round trip with a distinct product name and do not change measured remaining', async () => {
+  const {s, run} = deviceReceipt('ready');
+  Object.assign(s.reported.nfc,{api:2,name:'Ocean PETG',brand:'Lab',nominalG:750,emptyG:175,
+    diameter:2.85,bedMin:0,bedMax:70,nozzleMin:230,nozzleMax:245});
+  const {profile} = await run({op:'read'});
+  assert.equal(profile.productName,'Ocean PETG');
+  assert.equal(profile.diameter,2.85);
+  await run({op:'write',uid,wait:true});
+  const cmd = s.desired.config.nfc;
+  assert.equal(cmd.name,'Ocean PETG');
+  assert.deepEqual(cmd.specs,{nominalG:750,emptyG:175,diameter:2.85,bedMin:0,bedMax:70,nozzleMin:230,nozzleMax:245});
+  assert.equal('remaining' in cmd,false);
+  s.reported.nfc.api=1;
+  await assert.rejects(run({op:'write',uid}),{status:409});
+});

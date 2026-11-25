@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from 'react';
+import { SpecInputs, SpecSummary } from './filament-specs';
 import { materials } from '../lib/filament.mjs';
 import { storageGuidance, storageSource } from '../lib/storage.mjs';
 import { api } from './client-api';
@@ -15,7 +16,7 @@ export default function FilamentPanel({box, profile: spool, onSave, editing, set
   const custom = draft && !materials.includes(draft.material);
 
   function edit() {
-    setDraft({material: spool?.material || 'PLA', color: spool?.colorHex || spool?.color || '',
+    setDraft({...spool, productName: spool?.productName || '', material: spool?.material || 'PLA', color: spool?.colorHex || spool?.color || '',
       colorHex: spool?.colorHex || '', brand: spool?.brand || ''});
     setError('');
     setMessage('');
@@ -45,14 +46,22 @@ export default function FilamentPanel({box, profile: spool, onSave, editing, set
       {!editing && <button type="button" className="edit-profile" disabled={tagBusy} onClick={edit}>Edit filament</button>}
     </div>
     {editing ? <form className="stack filament-editor" aria-label="Edit filament" onSubmit={save}>
-      <p className="supporting">Set the filament in {box.label}. These details are saved to this box’s profile.</p>
-      <div className="material-field"><label htmlFor={materialId}>Material</label><select id={materialId} autoFocus value={custom ? 'custom' : draft.material}
+      <fieldset className="spec-section" disabled={saving}><legend>Filament identity</legend>
+      <div className="spec-grid">
+      <label className="spec-wide">Product name<input value={draft.productName} maxLength={63}
+        placeholder="e.g. PETG Galaxy Black" onChange={event => field('productName',event.target.value)} /></label>
+      <label>Brand<input value={draft.brand} list={materialId+'brands'} maxLength={80}
+        placeholder="Select or enter brand" onChange={event => field('brand',event.target.value)} />
+        <datalist id={materialId+'brands'}>{['Prusament','Polymaker','Bambu Lab','eSUN','Overture'].map(b => <option key={b}>{b}</option>)}</datalist>
+      </label>
+      <div className="material-field"><label htmlFor={materialId}>Material</label><select id={materialId} value={custom ? 'custom' : draft.material}
         disabled={saving} onChange={event => field('material', event.target.value === 'custom' ? '' : event.target.value)}>
         {materials.map(material => <option key={material}>{material}</option>)}
         <option value="custom">Other material</option>
       </select></div>
       {custom && <label>Material name<input value={draft.material} maxLength={40} required disabled={saving}
         placeholder="e.g. PA11-CF" onChange={event => field('material', event.target.value)} /></label>}
+      </div>
       {!draft.colorHex && <label>Color name<input value={draft.color} maxLength={80}
         disabled={saving} placeholder="e.g. Galaxy Black" onChange={event => field('color', event.target.value)} /></label>}
       <div className="color-choice">
@@ -64,17 +73,19 @@ export default function FilamentPanel({box, profile: spool, onSave, editing, set
         {draft.colorHex && <button type="button" className="textbutton" disabled={saving}
           onClick={() => setDraft({...draft, colorHex:'', color:''})}>Remove swatch</button>}
       </div>
-      <label>Brand <span className="field-hint">Optional</span><input value={draft.brand} maxLength={80} disabled={saving}
-        placeholder="e.g. Prusament" onChange={event => field('brand', event.target.value)} /></label>
+      </fieldset>
+      <SpecInputs draft={draft} field={field} disabled={saving} id={materialId} />
       {error && <p className="profile-error" role="alert">{error}</p>}
       <div className="actions"><button className="primary-action" disabled={saving}>{saving ? 'Saving…' : 'Save filament'}</button>
         <button type="button" className="textbutton" disabled={saving} onClick={() => {setEditing(false); setError('');}}>Cancel</button></div>
     </form> : <>
       <p className="profile-source">{!spool ? 'No profile' : spool.source === 'tag' ? 'Read from tag' : 'Manual profile'}</p>
       {spool ? <>
+        {spool.productName && <h4 className="spool-name">{spool.productName}</h4>}
         <div className="filament-profile"><strong>{spool.material || 'Material unknown'}</strong>
           <span className="filament-color">{spool.colorHex && <i className="color-swatch" style={{backgroundColor: spool.colorHex}} />}{spool.colorHex || spool.color || 'Color not set'}</span>
           {spool.brand && <span>{spool.brand}</span>}</div>
+        <SpecSummary profile={spool} />
         {box.nfc?.state === 'ready' && box.nfc.remaining != null &&
           <p className="supporting">Last tag weight · {box.nfc.remaining} g remaining</p>}
         {guidance ? <div className={'storage-advice' + (guidance.above ? ' alert' : '')}>

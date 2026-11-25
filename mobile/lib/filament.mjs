@@ -2,6 +2,39 @@ import { ApiError } from './http.mjs';
 
 export const materials = ['PLA', 'PETG', 'ABS', 'ASA', 'TPU', 'PC', 'PVA', 'PA'];
 
+export const specifications = {
+  nominalG: {label:'Labeled filament weight', unit:'g', min:1, max:65535},
+  emptyG: {label:'Empty spool weight', unit:'g', min:0, max:65535},
+  diameter: {label:'Filament diameter', unit:'mm', min:0.01, max:100},
+  nozzleMin: {label:'Nozzle minimum', unit:'°C', min:0, max:65535},
+  nozzleMax: {label:'Nozzle maximum', unit:'°C', min:0, max:65535},
+  bedMin: {label:'Bed minimum', unit:'°C', min:0, max:65535},
+  bedMax: {label:'Bed maximum', unit:'°C', min:0, max:65535}
+};
+
+function profileSpecs(value) {
+  const result = {};
+  for (const [key, {label, min, max, unit}] of Object.entries(specifications)) {
+    const number = value[key];
+    if (number == null || number === '') continue;
+    if (!Number.isFinite(number) || number < min || number > max || (unit === '°C' && !Number.isInteger(number))) {
+      throw new ApiError(400, 'Check the ' + label.toLowerCase() + ' (' + unit + ').');
+    }
+    result[key] = number;
+  }
+  for (const group of ['bed','nozzle']) {
+    if (result[group+'Min'] > result[group+'Max']) throw new ApiError(400, 'The ' + group + ' minimum exceeds the maximum.');
+  }
+  return result;
+}
+
+// nRF Cloud merges object patches. Clear absent optional fields from the previous profile.
+export function shadowProfile(profile) {
+  const patch = {productName:null, ...profile};
+  for (const key of Object.keys(specifications)) patch[key] = profile[key] ?? null;
+  return patch;
+}
+
 export function filamentProfile(value) {
   return profileFields(value, true);
 }
@@ -22,12 +55,15 @@ function profileFields(value, manual) {
   const material = text('material', manual ? 40 : 63, manual);
   const color = text('color', 80);
   const brand = text('brand', 80);
+  const productName = value.productName == null ? '' : text('productName',63);
+  if (new TextEncoder().encode(productName).length > 63) throw new ApiError(400,'Product name must fit in 63 UTF-8 bytes.');
   const colorHex = text('colorHex', 7);
   if (colorHex && !/^#[\da-f]{6}$/i.test(colorHex)) {
     throw new ApiError(400, 'Choose a valid color.');
   }
   if (manual && !color && !colorHex) throw new ApiError(400, 'Enter a color name or choose a swatch.');
-  return {material, color: color || colorHex.toUpperCase(), colorHex: colorHex.toUpperCase(), brand};
+  return {material, color: color || colorHex.toUpperCase(), colorHex: colorHex.toUpperCase(), brand,
+    ...(productName ? {productName} : {}), ...profileSpecs(value)};
 }
 
 export function savedFilament(value) {
