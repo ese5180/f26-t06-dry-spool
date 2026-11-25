@@ -8,6 +8,9 @@
 #include <zephyr/kernel.h>
 
 #include "telemetry.h"
+#ifdef CONFIG_DRYSPOOL_NFC
+#include "nfc_shadow.h"
+#endif
 #include "ota/memfault_update.h"
 
 /* One cloud worker owns the JSON buffer and the unacknowledged command. */
@@ -46,6 +49,10 @@ static int receive_command(void)
 	cJSON *root;
 	int rc = get_shadow(true, &root);
 	bool changed = fan_config(root) != NULL;
+#ifdef CONFIG_DRYSPOOL_NFC
+	bool nfc_changed = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root,"config"),"nfc") != NULL;
+	changed |= nfc_changed;
+#endif
 	cJSON_Delete(root);
 	if (rc || !changed) {
 		return rc;
@@ -54,6 +61,10 @@ static int receive_command(void)
 	/* A delta can contain just the new ID when the mode is unchanged. */
 	rc = get_shadow(false, &root);
 	if (!rc) {
+#ifdef CONFIG_DRYSPOOL_NFC
+		if (nfc_changed) nfc_shadow_command(cJSON_GetObjectItemCaseSensitive(
+			cJSON_GetObjectItemCaseSensitive(root,"config"),"nfc"));
+#endif
 		const cJSON *fan = fan_config(root);
 		const cJSON *mode = cJSON_GetObjectItemCaseSensitive(fan, "mode");
 		const cJSON *id = cJSON_GetObjectItemCaseSensitive(fan, "request");
@@ -82,6 +93,9 @@ static int receive_command(void)
 int dryspool_shadow_sync(void)
 {
 	int rc = receive_command();
+#ifdef CONFIG_DRYSPOOL_NFC
+	if (!rc) rc=nfc_shadow_report();
+#endif
 	if (rc) {
 		return rc;
 	}
@@ -100,14 +114,18 @@ int dryspool_shadow_sync(void)
 			 ",\"config\":{\"fan\":{\"mode\":\"%s\",\"request\":%d,\"expires\":%u}}",
 			 modes[command.mode], command.id, expires);
 	}
+	char nfc_stamp[48] = "";
+#ifdef CONFIG_DRYSPOOL_NFC
+	snprintf(nfc_stamp,sizeof(nfc_stamp),"\"nfc_ms\":%lld,",(long long)ts);
+#endif
 	int n = snprintf(
 		buffer, sizeof(buffer),
-		"{\"dryspool\":{\"fan_api\":1,\"sample_ms\":%lld,\"env_valid\":%s,\"temperature_"
+		"{\"dryspool\":{%s\"fan_api\":1,\"sample_ms\":%lld,\"env_valid\":%s,\"temperature_"
 		"mc\":%d,"
 		"\"humidity_mpct\":%d,\"grams_valid\":%s,\"filament_g\":%d,\"fan_valid\":%s,"
 		"\"fan_on\":%s,\"mode\":\"%s\",\"request\":%d,\"firmware\":\"%s\",\"ota\":\"%s\"}%"
 		"s}",
-		(long long)ts, s.env_valid ? "true" : "false", s.temperature_mc, s.humidity_mpct,
+		nfc_stamp, (long long)ts, s.env_valid ? "true" : "false", s.temperature_mc, s.humidity_mpct,
 		s.grams_valid ? "true" : "false", s.filament_g, s.fan_valid ? "true" : "false",
 		s.fan_on ? "true" : "false", modes[s.fan_request.mode], s.fan_request.id,
 		APP_VERSION_EXTENDED_STRING, memfault_fota_phase(), ack);

@@ -1,0 +1,159 @@
+#include "nfc_shadow.h"
+#include "nfc/service.h"
+#include <date_time.h>
+#include <errno.h>
+#include <net/nrf_cloud_coap.h>
+#include <string.h>
+#include <zephyr/sys/util.h>
+
+static cJSON *ack;
+static int last_request, command_error;
+static unsigned last_revision;
+static bool advertised;
+static struct nfc_result command_result;
+
+static int parse_write(const cJSON *cmd, struct nfc_edit edits[4], uint8_t color[3], size_t *count)
+{
+	const cJSON *type = cJSON_GetObjectItemCaseSensitive(cmd, "type");
+	const char *hex = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(cmd, "color"));
+	const char *brand = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(cmd, "brand"));
+	const char *name = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(cmd, "name"));
+	if (!cJSON_IsNumber(type) || type->valuedouble != type->valueint || type->valueint < 0 ||
+	    type->valueint > 65535 || !hex || strlen(hex) != 7 || hex[0] != '#' ||
+	    hex2bin(hex + 1, 6, color, 3) != 3 || !name || !*name || strlen(name) > 63 ||
+	    (brand && strlen(brand) > 31)) {
+		return -EINVAL;
+	}
+	edits[0] = (struct nfc_edit){.key = SPOOL_TYPE, .number = type->valueint};
+	edits[1] = (struct nfc_edit){.key = SPOOL_NAME, .bytes = name, .length = strlen(name)};
+	edits[2] = (struct nfc_edit){.key = SPOOL_COLOR, .bytes = color, .length = 3};
+	*count = 3;
+	if (brand && *brand) {
+		edits[(*count)++] = (struct nfc_edit){
+			.key = SPOOL_BRAND, .bytes = brand, .length = strlen(brand)};
+	}
+	return 0;
+}
+
+void nfc_shadow_command(const cJSON *cmd)
+{
+	const cJSON *id = cJSON_GetObjectItemCaseSensitive(cmd, "request");
+	const cJSON *expiry = cJSON_GetObjectItemCaseSensitive(cmd, "expires");
+	const char *op = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(cmd, "op"));
+	if (!op || !cJSON_IsNumber(id) || id->valueint <= 0 || id->valuedouble != id->valueint ||
+	    id->valueint == last_request) {
+		return;
+	}
+	int64_t ms;
+	if (date_time_now(&ms)) {
+		return;
+	}
+	cJSON *copy = cJSON_Duplicate(cmd, true);
+	if (!copy) {
+		return;
+	}
+	cJSON_Delete(ack);
+	ack = copy;
+	last_request = id->valueint;
+	command_result = (struct nfc_result){0};
+	if (!cJSON_IsNumber(expiry) || expiry->valuedouble <= ms / 1000 ||
+	    expiry->valuedouble > ms / 1000 + 60) {
+		command_error = -ETIMEDOUT;
+		return;
+	}
+	struct nfc_request q = {.action = NFC_SCAN};
+	struct nfc_edit edits[4];
+	uint8_t rgb[3], uid[7];
+	command_error = 0;
+	if (strcmp(op, "scan")) {
+		if (nfc_parse_uid(
+			    cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(cmd, "uid")),
+			    uid)) {
+			command_error = -EINVAL;
+			return;
+		}
+		q.expected_uid = uid;
+		if (!strcmp(op, "init")) {
+			q.action = NFC_INITIALIZE;
+		} else if (!strcmp(op, "write")) {
+			q.action = NFC_EDIT;
+			q.edits = edits;
+			command_error = parse_write(cmd, edits, rgb, &q.count);
+		} else {
+			command_error = -EINVAL;
+		}
+	}
+	if (!command_error) {
+		command_error = nfc_execute(&q, &command_result);
+	}
+}
+
+static const char *outcome(int error)
+{
+	switch (error) {
+	case 0:
+		return "ok";
+	case -ENODEV:
+		return "absent";
+	case -ESTALE:
+		return "changed";
+	case -ETIMEDOUT:
+		return "expired";
+	case -EBUSY:
+		return "busy";
+	case -EACCES:
+		return "locked";
+	case -ENOTSUP:
+	case -EBADMSG:
+	case -ENODATA:
+		return "unsupported";
+	default:
+		return "failed";
+	}
+}
+
+int nfc_shadow_report(void)
+{
+	struct nfc_result r;
+	int error;
+	unsigned rev = nfc_last(&r, &error);
+	if (advertised && rev == last_revision && !ack) {
+		return 0;
+	}
+	cJSON *root = cJSON_CreateObject();
+	cJSON *state = cJSON_AddObjectToObject(root, "nfc");
+	char uid[15] = "";
+	if (r.selected) {
+		bin2hex(r.uid, 7, uid, sizeof(uid));
+	}
+	bool data = rev && !error && r.formatted;
+	bool ok = state && cJSON_AddNumberToObject(state, "api", 1) &&
+		  cJSON_AddStringToObject(state, "state",
+					  !rev      ? "idle"
+					  : error   ? outcome(error)
+					  : r.blank ? "blank"
+						    : "ready") &&
+		  cJSON_AddStringToObject(state, "uid", uid) &&
+		  cJSON_AddStringToObject(state, "name", data ? r.name : "") &&
+		  cJSON_AddStringToObject(state, "brand", data ? r.brand : "") &&
+		  cJSON_AddStringToObject(state, "color", data ? r.color : "") &&
+		  cJSON_AddNumberToObject(state, "type", data ? r.type : -1) &&
+		  cJSON_AddNumberToObject(state, "remaining", data ? r.remaining_g : -1);
+	if (ok && ack) {
+		cJSON *config = cJSON_AddObjectToObject(root, "config");
+		ok = config && cJSON_AddItemReferenceToObject(config, "nfc", ack) &&
+		     cJSON_AddNumberToObject(state, "request", last_request) &&
+		     cJSON_AddStringToObject(state, "outcome", outcome(command_error));
+	}
+	char *json = ok ? cJSON_PrintUnformatted(root) : NULL;
+	int rc = json ? nrf_cloud_coap_shadow_state_update(json) : -ENOMEM;
+	cJSON_free(json);
+	cJSON_Delete(root);
+	if (!rc) {
+		cJSON_Delete(ack);
+		ack = NULL;
+		advertised = true;
+		last_revision = rev;
+	}
+	return rc;
+}

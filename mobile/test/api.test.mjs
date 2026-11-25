@@ -8,6 +8,8 @@ import { POST } from '../app/api/[slot]/fan/route.js';
 import { GET as detail, PATCH as rename } from '../app/api/devices/[serial]/route.js';
 import { PUT as editFilament } from '../app/api/devices/[serial]/filament/route.js';
 
+import { POST as tagCommand } from '../app/api/devices/[serial]/nfc/route.js';
+
 const now = 1800000000000;
 function sample(ts = now) {
   return { reported: { dryspool: { sample_ms:ts, fan_api:1, fan_valid:true, fan_on:true,
@@ -88,6 +90,7 @@ test('device routes scope reads, settings and fan commands to the authenticated 
     {profile:{material:'PETG',color:'Blue'}}),bob)).status,404);
   assert.equal((await POST(request('/api/id-bob-box/fan','alice','POST',{mode:'auto'}),
     {params:Promise.resolve({slot:'id-bob-box'})})).status,404);
+  assert.equal((await tagCommand(request('/api/devices/bob-box/nfc','alice','POST',{op:'scan'}),bob)).status,404);
   assert.equal(shadows.length,before);
   assert.equal((await POST(request('/api/id-alice-box/fan','alice','POST',{mode:'auto'}),
     {params:Promise.resolve({slot:'id-alice-box'})})).status,202);

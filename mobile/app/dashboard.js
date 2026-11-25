@@ -5,6 +5,7 @@ import Image from "next/image";
 import { storageGuidance } from "../lib/storage.mjs";
 import { api } from "./client-api";
 import { Brand, Icon } from "./ui";
+import TagPanel from './tag-panel';
 import FilamentPanel from "./filament-panel";
 
 const MODES = { auto: "Auto", on: "On", off: "Off" };
@@ -99,6 +100,7 @@ function Box({ data, networkError, now, reload, openSettings }) {
     </div>
     <div className="device-panels">
     <FilamentPanel box={data} connected={connected} reload={reload} />
+    <TagPanel box={data} connected={connected} reload={reload} />
     <section className="box controls">
       <div className="controlheading"><h3>Fan mode</h3><span>Fan {connected ? output.toLowerCase() : "state unknown"}</span></div>
       <div className="segments" role="group" aria-label={label + " fan controls"}>

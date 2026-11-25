@@ -3,6 +3,8 @@ import { ApiError } from './http.mjs';
 import { validSerial } from './ownership.mjs';
 import { filamentProfile, savedFilament } from './filament.mjs';
 
+import {tagState} from './nfc.mjs';
+
 const modes = ['auto', 'on', 'off'];
 const phases = ['checking', 'transferring', 'restarting', 'idle', 'failed'];
 const finite = n => Number.isFinite(n) ? n : null;
@@ -24,6 +26,7 @@ export function device(slot, shadow, now = Date.now()) {
     temperature: env && Number.isFinite(sample.temperature_mc) ? sample.temperature_mc / 1000 : null,
     humidity: env && Number.isFinite(sample.humidity_mpct) ? sample.humidity_mpct / 1000 : null,
     grams: sample.grams_valid === true ? finite(sample.filament_g) : null, fan, spool,
+    nfc: tagState(shadow,now),
     mode: modes.includes(sample.mode) ? sample.mode : null,
     firmware: typeof sample.firmware === 'string' ? sample.firmware : null,
     ota: phases.includes(sample.ota) ? sample.ota : null,
