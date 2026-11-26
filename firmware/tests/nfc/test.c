@@ -98,6 +98,7 @@ ZTEST(ntag, test_weight_mount_hysteresis)
 	zassert_equal(mount_observe(&state, true, 820, 0), MOUNT_NONE);
 	zassert_equal(mount_observe(&state, true, 822, 2000), MOUNT_NONE);
 	zassert_equal(mount_observe(&state, true, 819, 4000), MOUNT_SCAN);
+	state.identified = true;
 	for (int i = 0; i < 5; ++i) {
 		zassert_equal(mount_observe(&state, true, 815 - i, 6000 + i * 2000), MOUNT_NONE);
 	}
@@ -109,6 +110,44 @@ ZTEST(ntag, test_weight_mount_hysteresis)
 	zassert_equal(mount_observe(&state, true, 705, 26000), MOUNT_NONE);
 	zassert_equal(mount_observe(&state, true, 703, 28000), MOUNT_NONE);
 	zassert_equal(mount_observe(&state, true, 704, 30000), MOUNT_SCAN);
+}
+
+ZTEST(ntag, test_unread_spool_retries_until_identified_or_removed)
+{
+	struct mount_state state = {0};
+	mount_observe(&state, true, 800, 0);
+	mount_observe(&state, true, 800, 2000);
+	zassert_equal(mount_observe(&state, true, 800, 4000), MOUNT_SCAN);
+	/* Leave a spool untagged for an hour, then bring its tag into range. */
+	unsigned retries = 0;
+	int64_t due = 8000;
+	for (int64_t ms = 6000; ms <= 3604000; ms += 2000) {
+		enum mount_event event = mount_observe(&state, true, 795, ms);
+		if (ms == due) {
+			zassert_equal(event, MOUNT_RETRY);
+			due += (++retries % 2) ? 6000 : 4000;
+		} else {
+			zassert_equal(event, MOUNT_NONE);
+		}
+	}
+	zassert_true(retries > 700);
+	state.identified = true;
+	zassert_equal(mount_observe(&state, true, 790, 3610000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 3, 3612000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 2, 3614000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 2, 3616000), MOUNT_REMOVED);
+	zassert_equal(mount_observe(&state, true, 0, 3630000), MOUNT_NONE);
+	mount_observe(&state, true, 800, 3632000);
+	mount_observe(&state, true, 800, 3634000);
+	zassert_equal(mount_observe(&state, true, 800, 3636000), MOUNT_SCAN);
+	zassert_false(state.identified);
+	zassert_equal(mount_observe(&state, false, 800, 3640000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 6000, 3642000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 35, 3644000), MOUNT_RETRY);
+	zassert_equal(mount_observe(&state, true, 0, 3650000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 0, 3652000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 0, 3654000), MOUNT_REMOVED);
+	zassert_equal(mount_observe(&state, true, 0, 3660000), MOUNT_NONE);
 }
 
 /* Official encode_decode/02 NDEF message, without the NFC-V capability

@@ -31,53 +31,44 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 	struct mount_state state = {0};
 	struct nfc_result mounted = {0};
 	unsigned seen = 0;
-	int attempts = 0, anchor = -1, stable = 0;
-	int64_t next_scan = 0, next_write = 0;
+	int anchor = -1, stable = 0;
+	int64_t next_write = 0;
 	for (;;) {
 		struct observation o;
 		k_msgq_get(&samples, &o, K_FOREVER);
 		enum mount_event event = mount_observe(&state, o.valid, o.gross, o.ms);
+		struct nfc_result recent;
+		int last_error;
+		unsigned revision = nfc_last(&recent, &last_error);
 		if (event == MOUNT_REMOVED) {
 			mounted = (struct nfc_result){0};
-			attempts = 0;
 			stable = 0;
 			atomic_clear(&tare_plus_one);
 			nfc_clear_last();
 		} else if (event == MOUNT_SCAN) {
-			attempts = 3;
-			next_scan = o.ms;
+			/* A manual read from before mounting belongs to the previous session. */
+			seen = revision;
 			next_write = o.ms + 300000;
 		}
-		if (!o.valid || !state.mounted || o.gross < 80) {
+		if (!o.valid || !state.mounted || o.gross <= 20 || o.gross > 5000) {
 			stable = 0;
 			continue;
 		}
-		if (attempts && o.ms >= next_scan) {
+		bool found = revision != seen && !last_error && recent.selected;
+		seen = revision;
+		if (!found && (event == MOUNT_SCAN || event == MOUNT_RETRY)) {
 			struct nfc_request scan = {.action = NFC_SCAN};
-			if (!nfc_execute(&scan, &mounted)) {
-				attempts = 0;
-				if (mounted.formatted && mounted.empty_g >= 0) {
-					atomic_set(&tare_plus_one, mounted.empty_g + 1);
-				}
-			} else {
-				attempts--;
-				next_scan = o.ms + 6000;
-			}
+			found = nfc_execute(&scan, &recent) == 0;
 		}
-		/* Reuse a successful shell/web scan or edit on the mounted spool.
-		 * A later manual read can also identify a spool after our bounded retries. */
-		struct nfc_result recent;
-		int last_error;
-		unsigned revision = nfc_last(&recent, &last_error);
-		if (revision != seen && !last_error && recent.selected) {
+		if (found) {
 			mounted = recent;
-			attempts = 0;
+			state.identified = true;
 			atomic_set(&tare_plus_one, recent.formatted && recent.empty_g >= 0
 							   ? recent.empty_g + 1
 							   : 0);
 		}
-		seen = revision;
-		if (!mounted.formatted || mounted.full_g < 0 || mounted.empty_g < 0) {
+		if (o.gross < 80 || !mounted.formatted || mounted.full_g < 0 || mounted.empty_g < 0) {
+			stable = 0;
 			continue;
 		}
 		if (!stable || abs(o.gross - anchor) > 3) {

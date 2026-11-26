@@ -16,9 +16,13 @@ static unsigned generation;
 static void publish(const struct nfc_result *out, int rc)
 {
 	k_mutex_lock(&state_mutex, K_FOREVER);
-	last_result = *out;
-	last_error = rc;
-	generation++;
+	/* Repeated empty polls have the same reported shadow. Explicit commands
+	 * still receive their own request acknowledgement in nfc_shadow_report. */
+	if (rc != -ENODEV || last_error != -ENODEV || out->selected || last_result.selected) {
+		last_result = *out;
+		last_error = rc;
+		generation++;
+	}
 	k_mutex_unlock(&state_mutex);
 }
 
