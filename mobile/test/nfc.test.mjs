@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {commandTag,tagState,performTagAction} from '../lib/nfc.mjs';
+import {device,saveFilament} from '../lib/cloud.mjs';
 import {currentFilament} from '../lib/filament.mjs';
 const now = 1800000000000, uid = '04010203040506';
 function shadow() {
@@ -56,7 +57,7 @@ test('Read imports only the confirmed physical profile, clearing the old color l
   const {s,run} = deviceReceipt('ready');
   const result = await run({op:'read'});
   assert.deepEqual(result.profile, {material:'PETG',brand:'',color:'#102030',colorHex:'#102030',
-    source:'tag',version:1,updatedMs:now});
+    tagUid:uid,source:'tag',version:1,updatedMs:now});
   assert.deepEqual(currentFilament(s.desired.config),result.profile);
   assert.equal(s.reported.nfc.remaining,620);
   s.desired.config.filament.updatedMs = now+1000;
@@ -94,4 +95,29 @@ test('extended profiles round trip with a distinct product name and do not chang
   assert.equal('remaining' in cmd,false);
   s.reported.nfc.api=1;
   await assert.rejects(run({op:'write',uid}),{status:409});
+});
+
+test('newly reported spool wins on page load and refresh, while a manual edit stays with its UID',async()=>{
+  const s=shadow(), other='04ff0203040506';
+  s.metadata={reported:{nfc:{uid:{timestamp:now/1000}}}};
+  s.desired.config.filament.updatedMs=now-2000;
+  Object.assign(s.reported.nfc,{api:2,name:'Ocean PETG',brand:'Lab',diameter:1.75});
+  const view=()=>device('box',s,now).spool;
+  assert.equal(view().productName,'Ocean PETG');
+  assert.equal(view().diameter,1.75);
+  assert.equal(view().detected,true);
+  const read=async(_,patch)=>{if(patch)Object.assign(s.desired.config,patch.desired.config);return s};
+  await saveFilament('box',{material:'PETG',colorHex:'#888888',expectedUid:uid},read,()=>now+1);
+  s.metadata.reported.nfc.uid.timestamp+=10;
+  assert.equal(view().colorHex,'#888888');
+  Object.assign(s.reported.nfc,{uid:other,type:0,brand:'Acme',name:'Forest PLA',color:'#24ab36'});
+  assert.equal(view().productName,'Forest PLA');
+  assert.equal(view().colorHex,'#24AB36');
+  assert.equal(view().tagUid,other);
+  await assert.rejects(saveFilament('box',{material:'PETG',colorHex:'#888888',expectedUid:uid},read),{status:409});
+  const cmd=await commandTag('box',{op:'write',uid:other},read,()=>now);
+  assert.equal(s.desired.config.nfc.request,cmd.request);
+  assert.equal(s.desired.config.nfc.name,'Forest PLA');
+  assert.equal(s.desired.config.nfc.color,'#24AB36');
+  assert.equal(s.desired.config.filament.tagUid,uid);
 });

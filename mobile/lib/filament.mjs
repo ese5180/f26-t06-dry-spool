@@ -30,7 +30,7 @@ function profileSpecs(value) {
 
 // nRF Cloud merges object patches. Clear absent optional fields from the previous profile.
 export function shadowProfile(profile) {
-  const patch = {productName:null, ...profile};
+  const patch = {tagUid:null, productName:null, ...profile};
   for (const key of Object.keys(specifications)) patch[key] = profile[key] ?? null;
   return patch;
 }
@@ -69,7 +69,7 @@ function profileFields(value, manual) {
 export function savedFilament(value) {
   if (!['manual','tag'].includes(value?.source) || value.version !== 1 || !Number.isSafeInteger(value.updatedMs) || value.updatedMs <= 0) return null;
   try {
-    return {...profileFields(value, value.source === 'manual'), source: value.source, version: 1, updatedMs: value.updatedMs};
+    return {...profileFields(value, value.source === 'manual'), ...(/^[a-f0-9]{14}$/.test(value.tagUid) ? {tagUid:value.tagUid} : {}), source: value.source, version: 1, updatedMs: value.updatedMs};
   } catch {
     return null;
   }

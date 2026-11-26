@@ -22,6 +22,29 @@ export function tagState(shadow, now = Date.now()) {
   };
 }
 
+function tagProfile(tag, updatedMs, strict = false) {
+  if (tag?.state !== 'ready' || !tag.uid) return null;
+  const colorHex = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(tag.color) ? tag.color.slice(0,7).toUpperCase() : '';
+  if (!(tag.material || tag.name || colorHex || tag.brand || Object.keys(tag.specs).length)) return null;
+  const profile = savedFilament({material:tag.material || '', productName:tag.name, ...tag.specs,
+    brand:tag.brand, color:colorHex, colorHex, tagUid:tag.uid, source:'tag', version:1, updatedMs});
+  if (!profile && strict) throw new ApiError(422,'The tag has invalid filament information.');
+  return profile;
+}
+
+// Resolve this on the server for both the displayed spool and a subsequent write.
+// An automatic detection reads the reported shadow without issuing another RF command.
+export function displayedFilament(shadow, tag = tagState(shadow)) {
+  const saved = currentFilament(shadow.desired?.config);
+  if (saved?.tagUid && saved.tagUid === tag?.uid) return saved;
+  const reportedMs = (shadow.metadata?.reported?.nfc?.uid?.timestamp || 0) * 1000;
+  // Profiles saved by an older dashboard have no UID. Respect a more recent
+  // edit until the reader reports another observation.
+  if (saved && !saved.tagUid && saved.updatedMs >= reportedMs) return saved;
+  const detected = tagProfile(tag, reportedMs || shadow.reported?.dryspool?.sample_ms);
+  return detected ? {...detected, detected:true} : saved;
+}
+
 export async function commandTag(serial, input, read, clock = Date.now) {
   const op = input?.op;
   if (!['scan','init','write'].includes(op)) throw new ApiError(400,'Choose a tag operation.');
@@ -37,7 +60,7 @@ export async function commandTag(serial, input, read, clock = Date.now) {
     command.uid = tag.uid;
   }
   if (op === 'write') {
-    const profile = currentFilament(shadow.desired?.config);
+    const profile = displayedFilament(shadow,tag);
     if (!profile || !profile.colorHex) throw new ApiError(400,'Save a filament profile with a color swatch first.');
     const type = Object.entries(materialTypes).find(([,name]) => name === profile.material.toUpperCase());
     if (!type) throw new ApiError(400,'Choose a specific supported material for the tag.');
@@ -88,11 +111,8 @@ export async function performTagAction(serial, input, read, clock = Date.now,
     }
     if (tag.state === 'blank') return {...command, state:'blank'};
     if (tag.state !== 'ready' || !tag.uid) throw new ApiError(409, 'Tag changed. Read again.');
-    const colorHex = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(tag.color) ? tag.color.slice(0,7).toUpperCase() : '';
-    if (!(tag.material || tag.name || colorHex || tag.brand || Object.keys(tag.specs).length)) return {...command, state:'empty'};
-    const profile = savedFilament({material:tag.material || '', productName:tag.name, ...tag.specs, brand:tag.brand, color:colorHex,
-      colorHex, source:'tag', version:1, updatedMs:started});
-    if (!profile) throw new ApiError(422, 'The tag has invalid filament information.');
+    const profile = tagProfile(tag,started,true);
+    if (!profile) return {...command, state:'empty'};
     if ((currentFilament(config)?.updatedMs || 0) >= started) {
       throw new ApiError(409, 'The filament profile changed during the read. Read again to replace it.');
     }

@@ -63,6 +63,7 @@ test('profile API authenticates, rejects invalid/cross-origin input before cloud
       return Response.json(url.searchParams.get('serial')==='eq.alice-box'?[{serial:'alice-box',label:'My box'}]:[]);
     }
     assert.ok(url.pathname.endsWith('/devices/alice-box/state'));
+    if (options.method === 'GET') return Response.json({reported:{},desired:{}});
     assert.equal(options.method,'PATCH');
     writes.push(JSON.parse(options.body));
     return new Response(null,{status:202});

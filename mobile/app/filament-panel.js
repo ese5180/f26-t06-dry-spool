@@ -16,7 +16,7 @@ export default function FilamentPanel({box, profile: spool, onSave, editing, set
   const custom = draft && !materials.includes(draft.material);
 
   function edit() {
-    setDraft({...spool, productName: spool?.productName || '', material: spool?.material || 'PLA', color: spool?.colorHex || spool?.color || '',
+    setDraft({...spool, expectedUid:box.nfc?.uid ?? null, productName: spool?.productName || '', material: spool?.material || 'PLA', color: spool?.colorHex || spool?.color || '',
       colorHex: spool?.colorHex || '', brand: spool?.brand || ''});
     setError('');
     setMessage('');
@@ -79,7 +79,7 @@ export default function FilamentPanel({box, profile: spool, onSave, editing, set
       <div className="actions"><button className="primary-action" disabled={saving}>{saving ? 'Saving…' : 'Save filament'}</button>
         <button type="button" className="textbutton" disabled={saving} onClick={() => {setEditing(false); setError('');}}>Cancel</button></div>
     </form> : <>
-      <p className="profile-source">{!spool ? 'No profile' : spool.source === 'tag' ? 'Read from tag' : 'Manual profile'}</p>
+      <p className="profile-source">{!spool ? 'No profile' : spool.detected ? 'Detected on box' : spool.source === 'tag' ? 'Read from tag' : 'Manual profile'}</p>
       {spool ? <>
         {spool.productName && <h4 className="spool-name">{spool.productName}</h4>}
         <div className="filament-profile"><strong>{spool.material || 'Material unknown'}</strong>

@@ -1,9 +1,9 @@
 import { randomInt } from 'node:crypto';
 import { ApiError } from './http.mjs';
 import { validSerial } from './ownership.mjs';
-import { filamentProfile, currentFilament, shadowProfile } from './filament.mjs';
+import { filamentProfile, shadowProfile } from './filament.mjs';
 
-import {tagState} from './nfc.mjs';
+import {tagState, displayedFilament} from './nfc.mjs';
 
 const modes = ['auto', 'on', 'off'];
 const phases = ['checking', 'transferring', 'restarting', 'idle', 'failed'];
@@ -19,14 +19,15 @@ export function device(slot, shadow, now = Date.now()) {
     !(ack?.request === desired.request && ack.mode === desired.mode && ack.expires === desired.expires));
   const env = sample.env_valid === true;
   const fan = sample.fan_valid === true && typeof sample.fan_on === 'boolean' ? sample.fan_on : null;
-  const spool = currentFilament(shadow.desired?.config);
+  const nfc = tagState(shadow,now);
+  const spool = displayedFilament(shadow,nfc);
   return {
     slot, device: 'DrySpool ' + slot, ts, online, pending, desired: desired?.mode ?? null,
     desiredId: desired?.request ?? null,
     temperature: env && Number.isFinite(sample.temperature_mc) ? sample.temperature_mc / 1000 : null,
     humidity: env && Number.isFinite(sample.humidity_mpct) ? sample.humidity_mpct / 1000 : null,
     grams: sample.grams_valid === true ? finite(sample.filament_g) : null, fan, spool,
-    nfc: tagState(shadow,now),
+    nfc,
     mode: modes.includes(sample.mode) ? sample.mode : null,
     firmware: typeof sample.firmware === 'string' ? sample.firmware : null,
     ota: phases.includes(sample.ota) ? sample.ota : null,
@@ -36,7 +37,13 @@ export function device(slot, shadow, now = Date.now()) {
 }
 
 export async function saveFilament(id, value, read = readShadow, clock = Date.now) {
-  const profile = {...filamentProfile(value), source: 'manual', version: 1, updatedMs: clock()};
+  const fields = filamentProfile(value);
+  const tag = tagState(await read(id),clock());
+  const uid = tag?.uid ?? null;
+  if (value.expectedUid !== undefined && value.expectedUid !== uid) {
+    throw new ApiError(409,'The spool changed while you were editing. Cancel and reopen Edit filament for the current spool.');
+  }
+  const profile = {...fields, ...(uid ? {tagUid:uid} : {}), source: 'manual', version: 1, updatedMs: clock()};
   // Merge only metadata; never replace fan commands or reported sensor state.
   await read(id, {desired: {config: {filament: shadowProfile(profile)}}});
   return profile;

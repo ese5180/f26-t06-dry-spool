@@ -51,7 +51,8 @@ function Box({ data, networkError, now, reload, openSettings }) {
   const [editingFilament, setEditingFilament] = useState(false);
   const [tagBusy, setTagBusy] = useState(false);
   const [recentProfile, setRecentProfile] = useState(null);
-  const profile = recentProfile && recentProfile.updatedMs > (data.spool?.updatedMs || 0)
+  const sameSpool = !data.spool?.detected || recentProfile?.tagUid === data.spool.tagUid;
+  const profile = recentProfile && sameSpool && recentProfile.updatedMs > (data.spool?.updatedMs || 0)
     ? recentProfile : data.spool;
   const timestamp = data?.ts;
   const age = now - timestamp;
