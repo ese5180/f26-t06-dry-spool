@@ -1,6 +1,7 @@
 #include "scale_adapter.h"
 #include "scale_trigger.h"
 #include "service.h"
+#include <errno.h>
 #include <zephyr/kernel.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,10 +34,17 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 	unsigned seen = 0;
 	int anchor = -1, stable = 0;
 	int64_t next_write = 0;
+	k_timeout_t wait = K_FOREVER;
+	struct observation o = {0};
 	for (;;) {
-		struct observation o;
-		k_msgq_get(&samples, &o, K_FOREVER);
-		enum mount_event event = mount_observe(&state, o.valid, o.gross, o.ms);
+		struct observation incoming;
+		bool new_weight = k_msgq_get(&samples, &incoming, wait) == 0;
+		wait = K_FOREVER;
+		enum mount_event event = MOUNT_NONE;
+		if (new_weight) {
+			o = incoming;
+			event = mount_observe(&state, o.valid, o.gross, o.ms);
+		}
 		struct nfc_result recent;
 		int last_error;
 		unsigned revision = nfc_last(&recent, &last_error);
@@ -50,15 +58,20 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 			seen = revision;
 			next_write = o.ms + 300000;
 		}
-		if (!o.valid || !state.mounted || o.gross <= 20 || o.gross > 5000) {
+		if (!state.mounted || !state.load_present) {
 			stable = 0;
 			continue;
 		}
 		bool found = revision != seen && !last_error && recent.selected;
 		seen = revision;
-		if (!found && (event == MOUNT_SCAN || event == MOUNT_RETRY)) {
-			struct nfc_request scan = {.action = NFC_SCAN};
-			found = nfc_execute(&scan, &recent) == 0;
+		if (!found && mount_should_scan(&state, k_uptime_get())) {
+			int rc = nfc_discover(seen, &recent);
+			found = rc == 0;
+			if (!found) {
+				/* Allow the tag to power down between RF transactions.
+				 * Reader faults and contention back off; weight events wake us early. */
+				wait = rc == -ENODEV ? K_MSEC(8) : K_MSEC(250);
+			}
 		}
 		if (found) {
 			mounted = recent;
@@ -66,6 +79,9 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 			atomic_set(&tare_plus_one, recent.formatted && recent.empty_g >= 0
 							   ? recent.empty_g + 1
 							   : 0);
+		}
+		if (!new_weight) {
+			continue;
 		}
 		if (o.gross < 80 || !mounted.formatted || mounted.full_g < 0 || mounted.empty_g < 0) {
 			stable = 0;

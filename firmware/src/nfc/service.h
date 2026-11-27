@@ -29,6 +29,8 @@ struct nfc_result {
 	int nozzle_min, nozzle_max, bed_min, bed_max;
 };
 int nfc_execute(const struct nfc_request *request, struct nfc_result *result);
+/* Background discovery yields to other reader operations and reuses a racing success. */
+int nfc_discover(unsigned seen, struct nfc_result *result);
 int nfc_parse_uid(const char *s, uint8_t uid[7]);
 /* Last completed operation, also updated by the serial and scale paths. */
 unsigned nfc_last(struct nfc_result *result, int *error);

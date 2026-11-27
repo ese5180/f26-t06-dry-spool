@@ -18,7 +18,8 @@ static void publish(const struct nfc_result *out, int rc)
 	k_mutex_lock(&state_mutex, K_FOREVER);
 	/* Repeated empty polls have the same reported shadow. Explicit commands
 	 * still receive their own request acknowledgement in nfc_shadow_report. */
-	if (rc != -ENODEV || last_error != -ENODEV || out->selected || last_result.selected) {
+	if (!rc || rc != last_error || out->selected != last_result.selected ||
+	    (out->selected && memcmp(out->uid, last_result.uid, sizeof(out->uid)))) {
 		last_result = *out;
 		last_error = rc;
 		generation++;
@@ -177,18 +178,40 @@ static int run(const struct nfc_request *req, struct nfc_result *out)
 	return 0;
 }
 
-int nfc_execute(const struct nfc_request *request, struct nfc_result *out)
+static int execute_locked(const struct nfc_request *request, struct nfc_result *out)
 {
 	*out = (struct nfc_result){.type = -1, .remaining_g = -1, .full_g = -1, .empty_g = -1};
-	if (k_mutex_lock(&reader_mutex, K_NO_WAIT)) {
-		return -EBUSY;
-	}
 	int rc = nfc_radio_init();
 	if (!rc) {
 		rc = run(request, out);
 		ntag215_close();
 	}
 	publish(out, rc);
+	return rc;
+}
+
+int nfc_execute(const struct nfc_request *request, struct nfc_result *out)
+{
+	if (k_mutex_lock(&reader_mutex, K_MSEC(300))) {
+		*out = (struct nfc_result){.type = -1, .remaining_g = -1, .full_g = -1, .empty_g = -1};
+		return -EBUSY;
+	}
+	int rc = execute_locked(request, out);
+	k_mutex_unlock(&reader_mutex);
+	return rc;
+}
+
+int nfc_discover(unsigned seen, struct nfc_result *out)
+{
+	if (k_mutex_lock(&reader_mutex, K_NO_WAIT)) {
+		return -EBUSY;
+	}
+	int rc;
+	unsigned revision = nfc_last(out, &rc);
+	if (revision == seen || rc || !out->selected) {
+		const struct nfc_request scan = {.action = NFC_SCAN};
+		rc = execute_locked(&scan, out);
+	}
 	k_mutex_unlock(&reader_mutex);
 	return rc;
 }

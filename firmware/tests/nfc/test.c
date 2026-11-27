@@ -118,20 +118,15 @@ ZTEST(ntag, test_unread_spool_retries_until_identified_or_removed)
 	mount_observe(&state, true, 800, 0);
 	mount_observe(&state, true, 800, 2000);
 	zassert_equal(mount_observe(&state, true, 800, 4000), MOUNT_SCAN);
-	/* Leave a spool untagged for an hour, then bring its tag into range. */
-	unsigned retries = 0;
-	int64_t due = 8000;
+	zassert_true(mount_should_scan(&state, 4000));
+	zassert_true(mount_should_scan(&state, 4010));
+	zassert_false(mount_should_scan(&state, 10001)); /* Scale stopped reporting. */
 	for (int64_t ms = 6000; ms <= 3604000; ms += 2000) {
-		enum mount_event event = mount_observe(&state, true, 795, ms);
-		if (ms == due) {
-			zassert_equal(event, MOUNT_RETRY);
-			due += (++retries % 2) ? 6000 : 4000;
-		} else {
-			zassert_equal(event, MOUNT_NONE);
-		}
+		zassert_equal(mount_observe(&state, true, 795, ms), MOUNT_NONE);
+		zassert_true(mount_should_scan(&state, ms + 100));
 	}
-	zassert_true(retries > 700);
 	state.identified = true;
+	zassert_false(mount_should_scan(&state, 3604100));
 	zassert_equal(mount_observe(&state, true, 790, 3610000), MOUNT_NONE);
 	zassert_equal(mount_observe(&state, true, 3, 3612000), MOUNT_NONE);
 	zassert_equal(mount_observe(&state, true, 2, 3614000), MOUNT_NONE);
@@ -142,9 +137,13 @@ ZTEST(ntag, test_unread_spool_retries_until_identified_or_removed)
 	zassert_equal(mount_observe(&state, true, 800, 3636000), MOUNT_SCAN);
 	zassert_false(state.identified);
 	zassert_equal(mount_observe(&state, false, 800, 3640000), MOUNT_NONE);
+	zassert_false(mount_should_scan(&state, 3640000));
 	zassert_equal(mount_observe(&state, true, 6000, 3642000), MOUNT_NONE);
-	zassert_equal(mount_observe(&state, true, 35, 3644000), MOUNT_RETRY);
+	zassert_false(mount_should_scan(&state, 3642000));
+	zassert_equal(mount_observe(&state, true, 35, 3644000), MOUNT_NONE);
+	zassert_true(mount_should_scan(&state, 3644000));
 	zassert_equal(mount_observe(&state, true, 0, 3650000), MOUNT_NONE);
+	zassert_false(mount_should_scan(&state, 3650000));
 	zassert_equal(mount_observe(&state, true, 0, 3652000), MOUNT_NONE);
 	zassert_equal(mount_observe(&state, true, 0, 3654000), MOUNT_REMOVED);
 	zassert_equal(mount_observe(&state, true, 0, 3660000), MOUNT_NONE);
