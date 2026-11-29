@@ -3,6 +3,7 @@
  */
 #include <errno.h>
 #include <date_time.h>
+#include <mbedtls/ssl.h>
 #include <memfault/ports/zephyr/periodic_upload.h>
 #include <net/nrf_cloud.h>
 #include <net/nrf_cloud_coap.h>
@@ -21,6 +22,11 @@
 #endif
 
 LOG_MODULE_REGISTER(dryspool_cloud, CONFIG_WIFI_NRF_CLOUD_LOG_LEVEL);
+
+/* PSA handles P-256 ECDH in TF-M. NCS 3.4 can size the legacy ECP
+ * buffer as one byte when PSK is disabled, despite ECDHE being enabled. */
+BUILD_ASSERT(MBEDTLS_PREMASTER_SIZE >= 32,
+	     "TLS premaster buffer must fit P-256 ECDH; retain PSK sizing workaround");
 
 #define LINK_UP BIT(0)
 #define SESSION_LOST BIT(1)

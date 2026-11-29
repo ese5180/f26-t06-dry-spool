@@ -13,6 +13,10 @@ enum {
 int calibration_tare(struct profile *p, unsigned int channel, int32_t raw);
 int calibration_set_reference(struct profile *p, unsigned int channel, int32_t raw,
 			      int32_t reference_g);
+/* Fit two recorded loads with the existing zero held fixed. */
+int calibration_set_two_references(struct profile *p, unsigned int channel,
+				   int32_t raw1, int32_t grams1,
+				   int32_t raw2, int32_t grams2);
 
 /* Returns -ENODATA before calibration/spool selection and -ERANGE outside the
  * scale range. */

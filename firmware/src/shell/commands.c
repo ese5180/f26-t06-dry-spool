@@ -29,6 +29,18 @@ static int parse_channel(const char *name)
 	return -EINVAL;
 }
 
+static bool parse_raw(const char *text, int32_t *value)
+{
+	char *end;
+	errno = 0;
+	long long raw = strtoll(text, &end, 10);
+	if (!*text || *end || errno == ERANGE || raw < INT32_MIN || raw > INT32_MAX) {
+		return false;
+	}
+	*value = (int32_t)raw;
+	return true;
+}
+
 static int tare(struct profile *p, const char *name)
 {
 	if (!name) {
@@ -66,6 +78,17 @@ static int calibrate(struct profile *p, const char *name, const char *known_g)
 
 static int edit_profile(struct profile *p, size_t argc, char **argv)
 {
+	if (argc == 7 && !strcmp(argv[1], "calpoints")) {
+		int channel = parse_channel(argv[2]);
+		int32_t g1, g2, raw1, raw2;
+		if (channel < 0 || !parse_limit(argv[3], SCALE_CAPACITY_G, &g1) ||
+		    !parse_raw(argv[4], &raw1) ||
+		    !parse_limit(argv[5], SCALE_CAPACITY_G, &g2) ||
+		    !parse_raw(argv[6], &raw2)) {
+			return -EINVAL;
+		}
+		return calibration_set_two_references(p, channel, raw1, g1, raw2, g2);
+	}
 	if (argc == 2 && !strcmp(argv[1], "zero")) {
 		int32_t raw[SCALE_CHANNELS];
 		int failed;
@@ -111,5 +134,6 @@ static int configure(const struct shell *sh, size_t argc, char **argv)
 
 SHELL_CMD_ARG_REGISTER(dryspool, NULL,
 		       "zero | tare [A|B] | cal <A|B> <known_g> | spool <id> "
-		       "<empty_g> | limits <off_RH> <on_RH> <low_g>",
-		       configure, 2, 3);
+		       "<empty_g> | limits <off_RH> <on_RH> <low_g> | "
+		       "calpoints <A|B> <g1> <raw1> <g2> <raw2>",
+		       configure, 2, 5);

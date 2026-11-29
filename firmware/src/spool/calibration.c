@@ -1,6 +1,7 @@
 #include "spool/calibration.h"
 #include "spool/profile.h"
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 
 void profile_migrate_v1(const struct profile_v1 *old, struct profile *out)
@@ -37,6 +38,40 @@ int calibration_set_reference(struct profile *p, unsigned int channel, int32_t r
 	}
 	c->span = (int32_t)span;
 	c->reference_g = reference_g;
+	return 0;
+}
+
+int calibration_set_two_references(struct profile *p, unsigned int channel,
+				   int32_t raw1, int32_t grams1,
+				   int32_t raw2, int32_t grams2)
+{
+	if (channel >= SCALE_CHANNELS || !p->channel[channel].tared ||
+	    grams1 < 1 || grams1 > SCALE_CAPACITY_G ||
+	    grams2 < 1 || grams2 > SCALE_CAPACITY_G || grams1 == grams2) {
+		return -EINVAL;
+	}
+	struct scale_calibration *c = &p->channel[channel];
+	int64_t d1 = (int64_t)raw1 - c->zero;
+	int64_t d2 = (int64_t)raw2 - c->zero;
+	if (!d1 || !d2 || d1 < INT32_MIN || d1 > INT32_MAX ||
+	    d2 < INT32_MIN || d2 > INT32_MAX || (d1 < 0) != (d2 < 0) ||
+	    (grams2 > grams1 ? llabs(d2) <= llabs(d1) : llabs(d1) <= llabs(d2))) {
+		return -ERANGE;
+	}
+	/* Least squares of counts against known grams through the saved zero.
+	 * Store the fitted slope in the existing span/reference representation.
+	 * With int32 deltas and references <= 5000, intermediates fit int64.
+	 */
+	int32_t reference = grams1 > grams2 ? grams1 : grams2;
+	int64_t denominator = (int64_t)grams1 * grams1 + (int64_t)grams2 * grams2;
+	int64_t numerator = (d1 * grams1 + d2 * grams2) * reference;
+	int64_t span = (numerator + (numerator < 0 ? -denominator / 2 : denominator / 2)) /
+		       denominator;
+	if (!span || span < INT32_MIN || span > INT32_MAX) {
+		return -ERANGE;
+	}
+	c->span = (int32_t)span;
+	c->reference_g = reference;
 	return 0;
 }
 

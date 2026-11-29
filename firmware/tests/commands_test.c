@@ -45,5 +45,19 @@ int main(void) {
     char *tare_b[] = {"dryspool", "tare", "B"};
     assert(run(3, tare_b) == 0);
     assert(stored.channel[0].span == 1000 && !stored.channel[1].span);
+    char *points[] = {"dryspool", "calpoints", "A", "500", "1300", "1000", "2300"};
+    assert(run(7, points) == 0);
+    assert(stored.channel[0].zero == 300 && stored.channel[0].span == 2000);
+    assert(stored.channel[0].reference_g == 1000 && !stored.channel[1].span);
+    previous = stored; rev = current;
+    points[4] = "92233720368547758080";
+    assert(run(7, points) == -EINVAL);
+    points[4] = "1300junk";
+    assert(run(7, points) == -EINVAL);
+    points[4] = "";
+    assert(run(7, points) == -EINVAL);
+    points[4] = "-700"; /* Opposite signs around the saved zero. */
+    assert(run(7, points) == -ERANGE);
+    assert(current == rev && !memcmp(&previous, &stored, sizeof(stored)));
     puts("dual shell calibration, zero and failed-read tests passed");
 }

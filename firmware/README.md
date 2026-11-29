@@ -43,7 +43,7 @@ Disconnect power before wiring. The DK uses **1.8 V GPIO** by default. Power the
 | DK pins | Connection |
 | --- | --- |
 | D14 / P1.02 (SDA), D15 / P1.03 (SCL) | Connect both the NAU7802 (0x2A) and the BME280 on the sensor side of the level shifter. The firmware accepts BME280 address 0x76 or 0x77 and uses 0x76 when both are present. |
-| A0 / P0.04 (digital output) | Connect to the fan driver’s active-high input. Use a driver that accepts 1.8 V logic or add level translation. Pull the input low so the fan stays off during reset. Power the 5 V fan from a separate supply through a suitable motor driver and share ground with the DK. GPIO supplies the control signal only. |
+| A0 / P0.04 (digital output) | Connect directly through 560 ohms to the 2N3904 base, bypassing the TXS0108E. Both firmware builds configure S0H1 (standard-drive LOW, high-drive HIGH), retaining 1.8 V logic and initializing the output LOW. Connect the 2N3904 emitter to ground and its collector through 220 ohms to the 2N2907A base. Connect 10 kohms between the 2N2907A base and emitter; connect that emitter to external +5 V and its collector to the fan positive lead. Connect the fan negative lead, external supply negative, and DK ground together. GPIO supplies the control signal only. |
 
 Connect two four-wire load cells to the same NAU7802: share E+/E− excitation, connect the first signal pair to A+/A−, and the second signal pair to B+/B−. On the Adafruit cells, red is E+, black E−, green signal + and white signal −. Use secure splices if the E terminals cannot clamp two wires. Do not parallel the signal pairs. The JST/I²C wiring is unchanged; the ADC still has one address, 0x2A.
 
@@ -100,6 +100,57 @@ A successful command prints `Saved.` and writes its settings to flash. The old a
 
 Dual-channel settings use `dryspool/v2`. On first boot with only a valid `dryspool/v1` record, the firmware retains spool ID, empty mass and thresholds, but clears both calibrations and zeros. It saves the migrated v2 record and leaves v1 untouched for rollback. Old firmware will see its old v1 settings, not subsequent v2 changes. Wi-Fi credentials and certificates are unaffected.
 
+### Fit two independently measured reference loads
+
+The diagnostic command `dryspool calpoints A <g1> <raw1> <g2> <raw2>`
+fits counts versus known mass through the currently saved zero, using
+both measured points. Use B instead of A for the other channel. The
+weights must be different, positive and within 5000 g; the raw values
+must be signed integers measured on that channel using the same zero,
+mounting and load position. Opposite-polarity or non-monotonic responses
+are rejected. The command imports recorded measurements; it does not
+sample the current load. Preserve the measurements if repeating the fit.
+
+Only the selected channel's gain is changed. Its zero, the other channel,
+spool identity and empty mass are retained; storage remains compatible
+with the existing v2 record. The fit uses least squares of raw count
+change against mass, with zero fixed, and stores the resulting slope as
+an integer span/reference pair. It is not a piecewise/nonlinear correction.
+Use a third independently weighed item to validate accuracy after fitting.
+
+On 2026-11-29, independent 178 g calibrations were saved for both cells:
+A zero -521261, span 73231; B zero 349609, span 72965.
+A's measured 616 g check gave median raw -268549, equivalent to about
+614.26 g under the 178 g calibration. At the user's request, the A points
+(178 g, -448030 counts) and (616 g, -268549 counts) were selected for a
+joint fit while retaining zero -521261. Expected fitted span is 252767
+at reference 616 g, yielding about 178.47 g and 615.87 g at those points.
+Input/backup data: `/tmp/dryspool-i2c/calibration-A-two-points.json`.
+
+Both fits were saved successfully using `calpoints`, then read back from
+RAM to verify the persisted-profile publication: A zero -521261, span
+252767, reference 616 g; B zero 349609, span 252464, reference 616 g.
+B used its original 178 g point at raw 422574 and a median 616 g point at
+raw 602069 from seven valid full A/B samples. The fitted B points evaluate
+to about 178.03 g and 615.99 g. These are fit residuals, not independent
+accuracy validation. No holder zero or empty-spool mass was set.
+
+B acquisition also exposed intermittent NAU7802 errors: two channel-A I/O
+errors in the initial capture and one channel-B timeout (-116) in the
+later capture. Failed samples were excluded. Valid later B samples ranged
+601890–602169 counts; seven complete samples were used. Calibration does
+not resolve these communication/sampling errors, and they remain an open
+reliability issue. Raw logs: `cal-B-616-before.log` and
+`cal-B-616-settled.log` under `/tmp/dryspool-i2c/`; save receipts:
+`cal-A-two-points-saved.log` and `cal-B-two-points-saved.log`.
+
+Validation: existing calibration/migration and shell-command tests passed;
+`firmware/tests/calibration_two_point_test.c` additionally checks the
+measured fit, negative polarity, point-order invariance, invalid inputs,
+non-monotonic data, unchanged state on failure and large-value arithmetic.
+The NFC firmware built and was programmed with range erase/read verify;
+all existing zeros and gains survived the update before fitting.
+
 ## Bench checks
 
 - Move a fixed reference mass between the left, center and right of the assembled holder. The summed mass should remain consistent even though A/B contributions change. Then check the net weight with a different reference mass from the one used for calibration. Record the error with the spool stationary, rotating, and feeding filament to the printer. Use those observations to choose a margin for the low-filament alert.
@@ -129,6 +180,253 @@ After clock sync and cloud connection, the board exchanges its dashboard shadow 
 | `DRYSPOOL_LOAD_CELL_B_COUNTS` | Channel B signed ADC counts, averaged over five conversions |
 | `DRYSPOOL_FILAMENT_G` | Sum of both calibrated channels, minus empty-spool mass |
 | `DRYSPOOL_DEHUMIDIFIER_ON` | Fan GPIO command: 1 on, 0 off |
+
+## Memory budget
+
+The connected NFC + scale-trigger build retains Wi-Fi, WPA authentication,
+IPv4/IPv6, nRF Cloud CoAP/DTLS, Memfault HTTPS diagnostics and signed OTA,
+NFC read/write, weighing, fan control and the serial shell. The nRF7002 DK
+profile enables size-focused compilation with LTO. CoAP reserves one extra
+option per request: nRF Cloud uses Accept and no custom options; Memfault
+uses HTTPS. Keep the two request slots, since completed CoAP exchanges can
+remain reserved while waiting for late responses.
+Keep TLS PSK and ECDHE-PSK enabled in this NCS 3.4 PSA client build even
+though the selected cipher suites use certificate-based ECDHE. With the
+actual build flags, `MBEDTLS_ECP_MAX_BYTES` evaluates to 1: disabling both
+PSK modes shrinks `MBEDTLS_PREMASTER_SIZE` from 68 bytes to 1 byte. P-256
+ECDH needs 32 bytes; its PSA call then fails and TLS reports -0x7f80
+(`MBEDTLS_ERR_SSL_HW_ACCEL_FAILED`). Restoring only the PSK settings fixed
+the repeated DTLS failure on DK 1050783542, activated DTLS CID and restored
+fresh cloud telemetry. The final guarded build
+(`62165d6d6edb76a4823e2ef80348b414eebc259a`) was flashed and verified,
+reconnected after reboot, and passed three cloud reads 10 seconds apart
+with fresh advancing timestamps. A subsequent short serial observation
+showed no DTLS errors or faults. `cloud.c` asserts a minimum 32-byte premaster buffer;
+a compiler check verified that the bad configuration is rejected. WPA2-PSK
+and WPA3-SAE Wi-Fi authentication are separate and remain unchanged.
+
+The Wi-Fi driver data/control pools reserve 92,856 + 20,000 bytes of RAM;
+the TLS heap reserves another 49,152 bytes. These pools and the existing
+thread stacks are unchanged. Reducing them requires measuring peak usage
+during reconnects, concurrent cloud traffic, NFC operations and OTA.
+The nRF70 firmware patch also occupies 87,522 bytes of application Flash.
+AP, P2P, WPS and enterprise authentication are already disabled.
+
+Measured on 2026-11-29 with NCS v3.4.0, `nrf7002dk/nrf5340/cpuapp/ns`,
+sysbuild and `local.conf;config/nfc.conf;config/nfc-scale.conf` plus
+`config/nfc.overlay` (fan S0H1 drive retained):
+
+| Application region | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Flash (778,090 bytes available) | 754,000 | 754,016 | +16 bytes |
+| RAM (409,600 bytes available) | 386,888 | 386,120 | -768 bytes |
+
+These are linker allocations, not measured runtime high-water marks.
+The signed application and DFU archive build successfully; all six host test
+programs and twelve NFC QEMU tests pass. The runtime-tested configuration was flashed and read-back verified on DK
+1050783542. Wi-Fi joined using WPA2 on 5 GHz and obtained a DHCP address;
+P0.04 PIN_CNF read back as 0x203 (S0H1 output). Subsequent peripheral testing read a blank NTAG215 successfully after
+the user placed it over the antenna; the scan did not modify the tag.
+Cloud fan On and Off commands were acknowledged, matched serial logs,
+and the user confirmed physical rotation and stopping. The fan was left
+in manual Off. During this session a CoAP shadow request timed out; the
+firmware reconnected with DTLS CID and cloud control resumed.
+Temperature/humidity and scale sensors still did not respond. NFC writing
+and OTA have not been validated by these read-only/fan switching tests.
+TF-M and MCUboot usage are unchanged. Trying GCC `-Oz` alone yielded no
+size saving, so the existing `-Os` optimization is retained.
+
+## I2C bench diagnostics
+
+Append `config/i2c-diagnostics.conf` to `EXTRA_CONF_FILE` to expose the
+I2C shell without changing the production profile. The sensor bus is
+`i2c@b000` (TWIM2), SDA P1.02 and SCL P1.03, at 100 kHz. Read the BME280
+ID with `i2c read_byte i2c@b000 76 d0` and the same command at address `77`;
+a BME280 should return `60`. NAU7802 uses address `2a`.
+
+On 2026-11-29, with only BME280 attached through TXS0108E, both direct
+reads and ID reads failed at 0x76/0x77. The user measured idle SDA at
+approximately 1.8 V on A and 3.3 V on B. A temporary stronger open-drain
+GPIO setting did not help and was restored. An independent GPIO/software
+I2C build on the same pins also failed the ID reads; repeated scans
+reported 21, 16 and 12 inconsistent addresses. These are not valid sensor
+identifications. This points toward electrical connectivity/signal problems,
+but does not identify a failed component. Validate the translator channels,
+short wiring and sensor hardware before changing application calculations.
+The original hardware-I2C diagnostic image is used after the comparison.
+
+### Follow-up bench checks (2026-11-29)
+
+- Completed earlier: rebuilt pre-high-drive commit `fe708e1` with I2C shell,
+  flashed and verified it, and confirmed fan P0.04 `PIN_CNF=0x00000003`.
+  Both BME280 ID addresses failed twice. Restoring and verifying the current
+  image restored `PIN_CNF=0x00000203`, without restoring sensor reads.
+  This does not support fan drive strength alone as the cause.
+- Resumed session: confirmed branch `feature/nfc-ntag215`, J-Link 1050783542,
+  and application UART `/dev/cu.usbmodem0010507835423` at 115200.
+  Runtime lists TWIM2 READY and both BME280 devices DISABLED; application
+  reports sensor error -19. Read-only GPIO checks found P1.02/P1.03
+  `PIN_CNF=0x00000600` (standard open-drain, input connected, no internal
+  pull), P1.IN `0x0000000c` (both lines high at that sample), and fan P0.04
+  `PIN_CNF=0x00000203`. Digital high does not establish voltage or waveform quality.
+- User reported replacing the module with a known-good BME280 directly
+  connected to the DK. Both ID reads at 0x76/0x77 still failed. No firmware
+  was changed or flashed during these follow-up checks. This makes a fault
+  unique to the original module less likely, but does not identify the cause.
+  Next establish replacement-module pin mapping and voltage at its actual
+  terminals before considering an alternate GPIO pair.
+- Follow-up logs: `/tmp/dryspool-i2c/resume-state.log` and
+  `/tmp/dryspool-i2c/replacement-bme-id.log`. Earlier A/B logs are
+  `ab-current-before.log`, `ab-pre-high-runtime.log`, and
+  `ab-current-restored.log` in the same directory.
+
+- Replacement DK test: user connected the same model DK, J-Link
+  `1050794921`, UART `/dev/cu.usbmodem0010507949213`. Its existing DrySpool
+  application reported -19 and lacked the I2C shell. Programmed the current
+  `build-nfc-high-drive/firmware/zephyr/zephyr.signed.hex` with
+  ERASE_RANGES_TOUCHED_BY_FIRMWARE, VERIFY_READ and RESET_SYSTEM; command
+  exited successfully. After reboot the diagnostic shell was available,
+  TWIM2 was READY, both BME280 nodes were DISABLED, and both ID reads failed.
+  Log: `/tmp/dryspool-i2c/replacement-dk-1050794921.log`.
+  A fault unique to the first DK is less likely; module-terminal voltage
+  and physical wiring on the replacement setup remain unverified.
+
+### Requested rollback: sensor reads restored (2026-11-29)
+
+The user requested rollback to before the NFC branch switch (`fe708e1`).
+After reconnecting, the detected board was the original DK `1050783542`,
+not replacement `1050794921`. Programmed
+`build-before-high-drive-diagnostic/firmware/zephyr/zephyr.signed.hex`
+with ERASE_RANGES_TOUCHED_BY_FIRMWARE, VERIFY_READ, RESET_SYSTEM; command
+completed successfully. This image adds only I2C shell to the older source.
+The board remains on this rollback image; repository branch and existing
+uncommitted implementation changes were retained.
+
+Observed after rollback: `bme280@77` READY, register 0xd0 at 0x77 returned
+`0x60`, with repeated temperature readings around 23.5–23.7 C and humidity
+around 34–39% RH. P0.04 PIN_CNF was `0x00000003` (old standard drive).
+The NAU7802 still reports unavailable, consistent with the reported
+sensor-only setup. Log:
+`/tmp/dryspool-i2c/rollback-fe708e1-1050783542.log`.
+This establishes a working current setup, but not the root cause: hardware
+was exchanged/reconnected since the earlier failed A/B comparison. Do not
+attribute recovery solely to firmware or fan drive without a controlled
+comparison on unchanged wiring.
+
+### NFC regression investigation on the working wiring (2026-11-29)
+
+Compared `fe708e1` against the current NFC branch and the actual generated
+build outputs. The environment reader, BME280 driver selection, TWIM2,
+I2C pinctrl and sensor nodes were unchanged. After removing generated DTS
+comments, the device-tree differences were only fan drive flags and the NFC
+GPIO properties. NFC uses P1.12–P1.15 and P0.05, distinct from I2C P1.02/P1.03.
+BME280 initializes at POST_KERNEL; NFC radio initialization is called on
+reader requests, not during that device initialization phase.
+
+Controlled test on original DK `1050783542`, with no requested wiring or
+power changes between images:
+
+- Old image before comparison: bme280@77 READY, ID 0x60, valid readings.
+- Current NFC/high-drive image: bme280@77 READY, ID 0x60, repeated readings
+  approximately 23.7 C and 33–35% RH; fan PIN_CNF confirmed 0x00000203.
+- Restored old image: bme280@77 READY, ID 0x60, repeated readings around
+  23.5 C and 33–34% RH; fan PIN_CNF 0x00000003. Final board state remains
+  the requested old image. Log: `/tmp/dryspool-i2c/controlled-old-restored.log`.
+
+Logs: `/tmp/dryspool-i2c/controlled-old-before.log` and
+`/tmp/dryspool-i2c/controlled-nfc.log`. Both images can read the sensor on
+this setup, so a deterministic NFC-merge or high-drive regression was not
+reproduced. This does not test an attached, actively scanning NFC reader.
+Historical failures remain unexplained; wiring/contact, power and startup
+conditions are hypotheses, not measured root causes.
+
+The persistent -19 is explained by `environment_read()` returning ENODEV
+when neither sensor is ready; it does not retry a failed device init.
+That behavior predates NFC. It can preserve a startup failure after the bus
+recovers, but cannot alone explain earlier direct shell ID-read failures.
+No functional source changes were made based on this unconfirmed cause.
+
+### All modules connected: old vs NFC firmware (2026-11-29)
+
+User reported reconnecting all modules. On DK `1050783542`, initial old
+firmware state had both BME280 nodes DISABLED and application error -19,
+but a direct read of 0x77 register 0xd0 returned 0x60. NAU7802 A/B raw counts
+were available. A system reset, without changing firmware or requesting
+wiring changes, restored bme280@77 READY and temperature/humidity readings
+(about 23.1 C / 33.7% RH). This directly demonstrates a failed startup init
+persisting after ID communication becomes available; it does not establish
+why that startup init failed.
+
+The current NFC/high-drive image was then programmed with range erase,
+read verification and system reset. BME280 returned ID 0x60 and repeated
+readings (about 22.7–22.8 C / 34–35% RH); NAU7802 returned A/B raw counts.
+A read-only `nfc scan` successfully detected an empty NTAG215. After the
+scan, BME280 still returned ID 0x60 and continued publishing readings.
+No tag initialization, edits, scale calibration, or fan actuation test was
+requested or performed. Raw scale communication does not validate load
+response or calibrated mass; the application still requests calibration.
+
+Logs in `/tmp/dryspool-i2c/`: `all-connected-old-before.log`,
+`all-connected-old-reset.log`, and `all-connected-nfc.log`.
+Final state: restored `fe708e1` diagnostic firmware with verified programming.
+BME280 remained READY (ID 0x60, about 22.55 C / 35–36% RH), with NAU7802
+A/B counts available. Final log: `all-connected-old-restored.log`.
+
+### BME280 startup recovery in the NFC firmware (2026-11-29)
+
+`src/sensors/bme280.c` now retries failed BME280 initialization when neither
+address is ready. Attempts are at least five seconds apart, on the next
+main-loop sampling call. A healthy instance is used immediately and is not
+reset; failed reads remain errors and do not publish stale output values.
+Successful recovery is logged by `dryspool_environment`.
+
+This is scoped to the NCS 3.4.0 BME280 driver and the sole main-loop caller.
+Zephyr marks a failed boot init as initialized, so `device_init()` would
+return EALREADY. The wrapper invokes this driver's repeatable init callback
+and clears its stored init error only after complete success. It does not
+change SDK files or mark a failing device ready. Device PM and sensor shell
+are disabled in this build; revisit this integration if the SDK, PM policy,
+or number of sensor consumers changes. This fixes a latched startup error,
+not broken wiring, unstable supply, or every possible runtime sensor fault.
+
+Host regression tests cover failed initialization, retry throttling, 0x77
+fallback, recovery at 0x76, preserving failed-state visibility during init,
+not resetting a healthy sensor, and keeping output values untouched after
+sample/channel errors:
+
+```sh
+cc -std=c11 -Wall -Wextra -Werror -I firmware/tests/environment_fakes \
+  -I firmware/src firmware/tests/environment_test.c \
+  firmware/src/sensors/bme280.c -o /tmp/dryspool-environment-test
+/tmp/dryspool-environment-test
+```
+
+On the current Mac, the default macOS 27 SDK has a linker compatibility
+problem; the successful test command used
+`-isysroot /Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk`.
+The NFC firmware build passed with PSK, the premaster assertion, memory
+optimizations and fan drive changes retained.
+
+On DK `1050783542`, all modules connected, the repaired image read BME280
+ID 0x60, temperature/humidity, NAU7802 A/B counts and an NTAG215. A controlled
+RAM-only fault injection changed the BME280 init result from success to EIO.
+The firmware logged recovery, resumed readings and returned ID 0x60 without
+reset. This exercises recovery software; it is not an induced electrical
+power failure. Logs: `/tmp/dryspool-i2c/recovery-fault-injection-jlink.log`
+and `/tmp/dryspool-i2c/recovery-fault-injection-runtime.log`.
+
+Final validation of the repaired NFC image: three system resets each
+produced valid temperature/humidity and A/B counts with no sensor errors.
+A separate 120-second continuous run produced 29 environment samples,
+29 A/B count samples and three successful NTAG215 scans, with zero
+reported environment, ADC-read or NFC errors. Summary:
+`/tmp/dryspool-i2c/recovery-stability-summary.json`; runtime logs:
+`recovery-restart-1.log` through `recovery-restart-3.log` and
+`recovery-stability-120s.log` in the same directory. These are short-run
+and warm-reset checks, not long-duration or electrical cold-start testing.
+The board is now left on the repaired NFC/high-drive image at the user's
+request. Its SHA-256 is recorded in `recovery-image-sha256.txt`.
+Scale calibration is still required for meaningful mass readings.
 
 ## Verify telemetry and offline operation
 

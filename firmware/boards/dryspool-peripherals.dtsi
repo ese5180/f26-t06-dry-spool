@@ -1,3 +1,5 @@
+#include <zephyr/dt-bindings/gpio/nordic-nrf-gpio.h>
+
 &arduino_i2c {
 	status = "disabled";
 };
@@ -24,6 +26,7 @@
 
 / {
 	zephyr,user {
-		fan-gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>; /* Arduino A0 -> driver IN */
+		/* A0 -> 560 ohm -> 2N3904 base: standard LOW, high-drive HIGH. */
+		fan-gpios = <&gpio0 4 (GPIO_ACTIVE_HIGH | NRF_GPIO_DRIVE_S0H1)>;
 	};
 };
