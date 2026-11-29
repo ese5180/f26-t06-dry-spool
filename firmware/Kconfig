@@ -10,6 +10,10 @@ config DRYSPOOL_CLOUD
 	bool
 	default y if BOARD_NRF7002DK_NRF5340_CPUAPP_NS
 
+config DRYSPOOL_MQTT_PUSH
+	bool "Event-driven nRF Cloud MQTT transport"
+	depends on DRYSPOOL_CLOUD && NRF_CLOUD_MQTT && !NRF_CLOUD_COAP
+
 config DRYSPOOL_NFC
 	bool "ST25R200 NTAG215 spool reader"
 	depends on ZCBOR && GPIO && SHELL
@@ -36,7 +40,7 @@ config SENSOR_SAMPLE_INTERVAL_SECONDS
 	help
 	  Controls cloud reporting. The local sampling loop runs independently.
 
-if NRF_CLOUD_COAP
+if NRF_CLOUD_COAP || NRF_CLOUD_MQTT
 
 config SAMPLE_MEMFAULT_FOTA
 	bool "Application FOTA using Memfault Release Management"
@@ -74,8 +78,8 @@ endif
 
 endmenu
 
-if NRF_CLOUD_COAP
-module-str = CoAP nRF Cloud
+if NRF_CLOUD_COAP || NRF_CLOUD_MQTT
+module-str = DrySpool nRF Cloud
 endif
 module = WIFI_NRF_CLOUD
 source "$(ZEPHYR_BASE)/subsys/logging/Kconfig.template.log_config"

@@ -21,6 +21,9 @@ int weight_baseline_load(const uint8_t uid[7], struct weight_baseline *b)
 	if (n < 0) {
 		return (int)n;
 	}
+	if (n == sizeof(*b) && b->version == 2 && !memcmp(b->uid, uid, 7)) {
+		return -EINPROGRESS; /* Interrupted reset: never recreate from old tag data. */
+	}
 	return n == sizeof(*b) && weight_baseline_valid(b) && !memcmp(b->uid, uid, 7)
 		? 0 : -EBADMSG;
 }
@@ -29,4 +32,17 @@ int weight_baseline_save(const struct weight_baseline *b)
 	char key[48];
 	baseline_key(key, b->uid);
 	return weight_baseline_valid(b) ? settings_save_one(key, b, sizeof(*b)) : -EINVAL;
+}
+
+int weight_baseline_reset_begin(const uint8_t uid[7])
+{
+ char key[48]; baseline_key(key, uid);
+ struct weight_baseline marker = {.version = 2};
+ memcpy(marker.uid, uid, 7);
+ return settings_save_one(key, &marker, sizeof(marker));
+}
+int weight_baseline_reset_finish(const uint8_t uid[7])
+{
+ char key[48]; baseline_key(key, uid);
+ return settings_delete(key);
 }

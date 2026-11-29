@@ -18,4 +18,6 @@ bool weight_baseline_matches(const struct weight_baseline *b, const uint8_t uid[
 			     int remaining, int full, const struct profile *p);
 int weight_baseline_remaining(const struct weight_baseline *b, int gross);
 int weight_baseline_load(const uint8_t uid[7], struct weight_baseline *b);
+int weight_baseline_reset_begin(const uint8_t uid[7]);
+int weight_baseline_reset_finish(const uint8_t uid[7]);
 int weight_baseline_save(const struct weight_baseline *b);

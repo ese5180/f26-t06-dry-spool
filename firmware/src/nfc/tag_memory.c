@@ -67,10 +67,9 @@ static int write_verified_page(unsigned offset, const uint8_t data[4])
 	return read_four(page, check) || memcmp(check, data, 4) ? -EIO : 0;
 }
 
-static int commit_once(const uint8_t uid[7], const uint8_t *before, const uint8_t *after,
-		       const struct tag_record *record, bool resume)
+int tag_check_writable(const uint8_t uid[7])
 {
-	uint8_t id[16], locks[16], current[T2_CAPACITY];
+	uint8_t id[16], locks[16];
 	if (read_four(0, id) || read_four(0x82, locks)) {
 		return -EIO;
 	}
@@ -81,6 +80,15 @@ static int commit_once(const uint8_t uid[7], const uint8_t *before, const uint8_
 	    memcmp(id + 12, (uint8_t[]){0xe1, 0x10, 0x3e, 0}, 4)) {
 		return -EACCES;
 	}
+	return 0;
+}
+
+static int commit_once(const uint8_t uid[7], const uint8_t *before, const uint8_t *after,
+		       const struct tag_record *record, bool resume)
+{
+	uint8_t current[T2_CAPACITY];
+	int checked = tag_check_writable(uid);
+	if (checked) return checked;
 	int rc = read_image_once(current);
 	if (rc) {
 		return rc;

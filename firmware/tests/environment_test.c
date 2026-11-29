@@ -48,11 +48,27 @@ int main(void)
  assert(calls[0] == 2 && calls[1] == 2); /* No reset of healthy sensor. */
  fetch_result = -EIO; t = h = -7;
  assert(environment_read(&t, &h) == -EIO && t == -7 && h == -7);
+ assert(!device_is_ready(&fake_77));
+ /* Runtime failure must trigger reinitialization, not just retry fetching
+  * against a stale boot-time ready flag. Failed init remains rate limited. */
+ init_result[1] = -EIO;
+ now = 20001;
+ assert(environment_read(&t, &h) == -ENODEV);
+ assert(calls[0] == 3 && calls[1] == 3);
+ now = 24999;
+ assert(environment_read(&t, &h) == -ENODEV);
+ assert(calls[0] == 3 && calls[1] == 3);
+ init_result[1] = 0; fetch_result = 0; now = 25001;
+ assert(!environment_read(&t, &h));
+ assert(device_is_ready(&fake_77) && calls[1] == 4);
+ t = h = -7;
  fetch_result = 0; humidity_result = -EIO;
  assert(environment_read(&t, &h) == -EIO && t == -7 && h == -7);
  humidity_result = 0;
- states[1].init_res = EIO; init_result[0] = 0;
+ fetch_result = -ETIMEDOUT;
+ assert(environment_read(&t, &h) == -ETIMEDOUT && !device_is_ready(&fake_77));
+ fetch_result = 0; init_result[0] = 0; now = 30001;
  assert(!environment_read(&t, &h));
- assert(sampled == &fake_76 && calls[0] == 3 && calls[1] == 2);
+ assert(sampled == &fake_76 && calls[0] == 5 && calls[1] == 4);
  puts("environment recovery tests passed");
 }

@@ -1,5 +1,7 @@
 # DrySpool MVP firmware
 
+Event-driven cloud transport and Vercel push setup: [implementation and activation guide](../docs/EVENT_DRIVEN_COMMUNICATION.md). CoAP and browser polling remain the default until the opt-in profiles are enabled.
+
 The nRF7002 DK reads enclosure temperature and humidity from a BME280, estimates remaining filament from two load cells connected to channels A and B of one NAU7802, supporting one spool, and controls the circulation fan. With Wi-Fi, it sends readings to nRF Cloud over CoAP/DTLS and downloads signed firmware updates over HTTPS through Memfault Release Management. Weighing, calibration, fan control, and the serial shell also work offline.
 
 ## Phone dashboard
@@ -237,6 +239,46 @@ TF-M and MCUboot usage are unchanged. Trying GCC `-Oz` alone yielded no
 size saving, so the existing `-Os` optimization is retained.
 
 ## I2C bench diagnostics
+
+The BME recovery path also invalidates its boot-time ready flag after a runtime
+I/O error or timeout, so subsequent reads use the existing five-second
+initialization retry gate. Failed reads still publish unavailable data; no
+saved scale calibration or NFC baseline is changed. Host tests cover runtime
+failure, unsuccessful reinitialization, rate limiting, and eventual recovery.
+This improves recovery after a transient fault; it does not prove that the
+electrical cause of a persistent bus failure has been fixed.
+
+Follow-up with the MQTT push firmware (2026-11-29): fan fixed Off for 30 seconds
+gave 1 valid BME sample and 11 failures, with 12 failed ADC samples. After the
+user physically disconnected fan power and restarted the original firmware,
+45 seconds yielded 17 failures from each sensor and no valid samples. The fan
+and sensors share an external supply, so motor interference remains possible,
+but motor load alone does not explain the persistent disconnected failure.
+The BME recovery fix plus optional I2C shell were then programmed with range
+erase/read verification; all 64 KiB of persistent storage remained identical.
+Two direct probes of BME IDs at 0x76/0x77 and NAU register 0 at 0x2a failed.
+These failures bypass measurement calculations and calibration. Hardware bus
+isolation is required before assigning a definitive root cause.
+With the fan supply and NAU7802 VCC/SDA/SCL subsequently disconnected by the
+user, both BME ID addresses still failed twice and nine BME samples failed.
+Read-only GPIO inspection showed P1.02/P1.03 PIN_CNF 0x600 (open drain) and
+P1.IN 0x0d (both I2C inputs high at that instant). This does not establish
+analog levels, pull-up quality, or valid timing. BME supply, TXS0108E VCCA/VCCB
+and OE voltage measurements are the next required hardware evidence.
+
+The user subsequently measured BME VCC=3.3 V, TXS VCCA=1.8 V, VCCB=3.3 V,
+OE=1.8 V. Direct BME ID reads still failed. At the user's reminder of the
+earlier successful rollback, repeated the old/current comparison on unchanged
+BME-only wiring (fan and NAU7802 disconnected): the retained fe708e1 image
+failed both BME ID addresses twice and all 9 sampled readings; restoring the
+current MQTT/NFC diagnostic image failed both IDs twice and all 6 samples.
+The old build's archived 44 C/header/device-tree files match fe708e1, and the
+sensor/I2C/pinctrl Kconfig values match the current diagnostic build. This run
+does not reproduce rollback-only recovery and does not identify the electrical
+fault. The current MQTT/NFC image was restored, and decoded calibration and
+NFC baseline settings match the pre-comparison backup. Logs are
+`/tmp/dryspool-push-validation/ab-old-fe708e1.log` and
+`/tmp/dryspool-push-validation/ab-current-restored.log`.
 
 Append `config/i2c-diagnostics.conf` to `EXTRA_CONF_FILE` to expose the
 I2C shell without changing the production profile. The sensor bus is
@@ -615,3 +657,15 @@ Use the same DK for the online and offline checks:
 3. In the target cloud project, upload `build-wifi-box/firmware/zephyr/zephyr.signed.bin` as the release payload and `build-wifi-box/firmware/zephyr/zephyr.elf` from the same build for debug symbols. Create the N+1 release with the software and hardware identifiers reported by the test DK, then deploy it to a cohort containing only that board. A, B and C use the same software type `dryspool-wifi-box` and hardware type `nrf7002dk-rev1`. Check cohort membership by serial before activation. [Release upload commands](../docs/TEAM_SETUP_AND_DEMO.md#6-publish-a-new-fota-release)
 4. The device checks for updates periodically. For a manual check, run `mflt get_latest_url` in the UART shell, then `mflt get_latest_release` to download the available release. Watch the HTTPS download, reboot, MCUboot image validation, and application startup. Record the confirmation log. The trial image confirms once settings load, the BME280 readings and both A/B raw NAU7802 readings are valid, and the fan GPIO command succeeds. Confirmation works offline and before scale calibration. If the image is still unconfirmed at the next reset, MCUboot rolls back.
 5. Run `mflt get_device_info` to confirm N+1. Reboot once more, check that the version and calibration persist, and compare the live serial readings with cloud telemetry.
+
+### NFC API v4 hardware acceptance (2026-11-30)
+
+Programmed the tested signed MQTT/NFC application on DK 1050783542 using range erase and read verification. The entire 64 KiB region at 0xf0000 matched the pre-flash backup byte-for-byte; the saved RH thresholds remained 35/40. No tare, zero or calibration command was issued.
+
+Using the production dashboard, reset the explicitly authorized existing UID `042e28186f6181` from its test PETG profile to white PLA, nominal/initial remaining 1000 g. The device reported a verified replacement; a separate webpage Read from tag confirmed the physical contents. The worker saved a new fixed baseline at gross 1159 g / initial remaining 1000 g. All non-target settings matched the pre-reset snapshot.
+
+Then initialized a separately supplied blank UID `04fdf11a6f6180` through Set up new spool as blue PETG (#0000FF), nominal/initial remaining 1000 g. A separate webpage read confirmed the tag. A new baseline at gross 1162 g / initial remaining 1000 g was persisted. All three pre-existing settings records (profile and two other UID baselines) remained byte-identical. Serial was used only to observe the baseline logs; tag mutations were sent from the webpage.
+
+Limitation: the 90 s boot capture had 16 valid scale pairs / 3 failures, the 90 s reset capture 19 / 2, and the 60 s initialization capture 11 / 2. BME reads had no failures in these captures. Scale failures included channel A I/O error -5, and the webpage intermittently showed No reading. Tag workflows and stored-data preservation passed; continuous sampling reliability and assembled-system weight accuracy are not signed off by these tests. Evidence is under /tmp/dryspool-push-validation/api4-* and before/after-*-settings.hex; flash dumps may contain sensitive settings and must not be published.
+
+Follow-up local sampling on 2026-11-30: a three-minute capture recorded 34 complete A/B pairs, three failures during A sampling and three during B sampling. All six failures were I2C reads of the NAU7802 status register 0x00 returning -5; BME had 40 successful reads and no failures. Earlier captures also recorded an ADC data-register transfer failure. These are local register-transaction failures, not evidence that a valid reading was lost on the cloud path or that one load cell alone is faulty. The driver samples A before B and skips B when A fails, so failure counts are not independent per-channel reliability measurements. Inspect the shared I2C path, level conversion and supply/ground; the physical root cause is not confirmed. No firmware, calibration, platform-zero or tag configuration was changed during these captures.

@@ -4,6 +4,7 @@
 #include "scale_adapter.h"
 #include "service.h"
 #include "weight_baseline.h"
+#include "weight_transaction.h"
 
 /* Drive the real worker and its queue with a reader that can acquire a tag
  * between scale observations. No RF timing or power is simulated. */
@@ -119,5 +120,15 @@ ZTEST(discovery_worker, test_rotating_tag_between_weight_samples)
  zassert_equal(tag_remaining, 550);
  zassert_equal(saved.gross_g, 800);
  zassert_equal(saved.remaining_g, 600);
+ /* Reset must discard RAM state as well as the selected persisted baseline,
+  * even when the same UID and nominal capacity remain mounted. */
+ nfc_weight_lock();
+ memset(&saved,0,sizeof(saved));tag_remaining=1000;nfc_weight_invalidated();
+ nfc_weight_unlock();
+ zassert_true(nfc_observe_weight(true,1200)<0);
+ k_msleep(10); /* Baseline must use observations after the reset. */
+ stable_weight(1200);
+ zassert_equal(nfc_observe_weight(true,1200),1000);
+ zassert_equal(saved.gross_g,1200);zassert_equal(saved.remaining_g,1000);
 }
 ZTEST_SUITE(discovery_worker, NULL, NULL, NULL, NULL, NULL);

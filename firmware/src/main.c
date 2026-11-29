@@ -6,6 +6,7 @@
 #include "spool/calibration.h"
 #include "sensors/environment.h"
 #include "control/fan.h"
+#include "control/fan_worker.h"
 #include "spool/profile.h"
 #include "readings.h"
 #ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
@@ -27,8 +28,7 @@ static void format_reading(char *out, size_t size, int32_t milli)
 		 hundredths / 100U, hundredths % 100U);
 }
 
-static void update_environment(struct dryspool_sample *sample, const struct profile *profile,
-			       bool *fan_on)
+static void update_environment(struct dryspool_sample *sample, const struct profile *profile)
 {
 	int rc = environment_read(&sample->temperature_mc, &sample->humidity_mpct);
 	sample->env_valid = (rc == 0);
@@ -42,18 +42,7 @@ static void update_environment(struct dryspool_sample *sample, const struct prof
 		LOG_WRN("Temperature and humidity unavailable (sensor error %d)", rc);
 	}
 
-	sample->fan_request = dryspool_get_fan_request();
-	bool target = fan_mode_output(sample->fan_request.mode, *fan_on, sample->env_valid,
-				      sample->humidity_mpct, profile->rh_off, profile->rh_on);
-	sample->fan_valid = (fan_apply(target) == 0);
-	if (sample->fan_valid) {
-		*fan_on = target;
-		sample->fan_on = target;
-		LOG_INF("Fan command: %s (%s)", target ? "On" : "Off",
-			sample->fan_request.mode == FAN_AUTO ? "Auto" : "Manual");
-	} else {
-		LOG_ERR("Fan output unavailable: GPIO command failed");
-	}
+	fan_control_environment(sample->env_valid, sample->humidity_mpct);
 }
 
 static void update_weight(struct dryspool_sample *sample, struct profile *profile,
@@ -101,7 +90,6 @@ static void update_weight(struct dryspool_sample *sample, struct profile *profil
 int main(void)
 {
 	bool storage_ready = (profile_init() == 0);
-	bool fan_on = false;
 
 	if (!storage_ready) {
 		LOG_ERR("Settings unavailable; check flash storage");
@@ -112,12 +100,13 @@ int main(void)
 #ifdef CONFIG_SAMPLE_MEMFAULT_FOTA
 	trial_image_init();
 #endif
+	fan_control_start();
 	for (;;) {
 		struct dryspool_sample sample = {0};
 		struct profile profile;
 		uint32_t revision = profile_get(&profile);
 
-		update_environment(&sample, &profile, &fan_on);
+		update_environment(&sample, &profile);
 		update_weight(&sample, &profile, revision);
 #ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
 		/* Evaluate gross mass with the installed platform tare and both

@@ -32,9 +32,12 @@ BUILD_ASSERT(MBEDTLS_PREMASTER_SIZE >= 32,
 #define SESSION_LOST BIT(1)
 #define CLOUD_READY BIT(2)
 #define REBOOT_PENDING BIT(3)
+#define REPORT_READY BIT(4)
+
 #define RETRY K_SECONDS(CONFIG_CLOUD_CONNECTION_RETRY_TIMEOUT_SECONDS)
 
 static K_EVENT_DEFINE(events);
+void dryspool_cloud_notify(void) { k_event_post(&events, REPORT_READY); }
 static struct net_mgmt_event_callback l4_cb;
 
 static void link_changed(struct net_mgmt_event_callback *cb, uint64_t event,
@@ -82,6 +85,7 @@ static void run_session(void)
 		memfault_zephyr_port_periodic_upload_enable(true);
 		int64_t next_telemetry = 0;
 		do {
+			k_event_clear(&events, REPORT_READY);
 			if (dryspool_shadow_sync()) {
 				break;
 			}
@@ -94,8 +98,8 @@ static void run_session(void)
 			if (!session_ready()) {
 				break;
 			}
-		} while (!k_event_wait(&events, SESSION_LOST, false,
-				       K_SECONDS(5)));
+			k_event_wait(&events, SESSION_LOST | REPORT_READY, false, K_SECONDS(5));
+		} while (session_ready());
 	}
 
 	k_event_clear(&events, CLOUD_READY);

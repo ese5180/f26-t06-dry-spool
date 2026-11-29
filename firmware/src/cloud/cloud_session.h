@@ -17,3 +17,6 @@ bool await_cloud_ready(k_timeout_t timeout);
  * May also be called to report an external disconnection.
  */
 void disconnect_cloud(void);
+
+/* Wake the transport worker when a fresh sample or fan result is available. */
+void dryspool_cloud_notify(void);

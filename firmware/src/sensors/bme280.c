@@ -36,7 +36,7 @@ static const struct device *environment_device(void)
 		 */
 		if (dev->state->initialized && dev->ops.init && !dev->ops.init(dev)) {
 			dev->state->init_res = 0;
-			LOG_INF("%s recovered after startup initialization failure", dev->name);
+			LOG_INF("%s recovered after initialization or communication failure", dev->name);
 			return dev;
 		}
 	}
@@ -53,6 +53,14 @@ int environment_read(int32_t *temperature_mc, int32_t *humidity_mpct)
 	}
 
 	int rc = sensor_sample_fetch(bme);
+	if (rc == -EIO || rc == -ETIMEDOUT) {
+		/* A brownout/bus failure can leave a previously initialized sensor
+		 * unusable. Route it through the existing bounded retry path instead
+		 * of trusting the boot-time ready flag forever. The main loop is the
+		 * sole BME consumer; do not touch calibration/settings in flash. */
+		bme->state->init_res = (uint8_t)-rc;
+		LOG_WRN("%s communication failed (%d); reinitialization scheduled", bme->name, rc);
+	}
 	if (rc == 0) {
 		rc = sensor_channel_get(bme, SENSOR_CHAN_AMBIENT_TEMP, &temperature);
 	}

@@ -11,3 +11,5 @@ include(../../src/nfc/rfal_sources.cmake)
 target_include_directories(app PRIVATE ${rfal_includes})
 target_compile_definitions(app PRIVATE ST25R200)
 target_sources(app PRIVATE memory_test.c ../../src/nfc/tag_memory.c)
+
+target_sources(app PRIVATE ../../src/nfc/weight_transaction.c)

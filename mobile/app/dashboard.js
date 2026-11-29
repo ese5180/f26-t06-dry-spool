@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import ProductView from "./product-view";
 import { storageGuidance } from "../lib/storage.mjs";
 import { api } from "./client-api";
+import { subscribeUpdates } from "./live-updates";
 import { Brand, Icon } from "./ui";
 import TagPanel from './tag-panel';
 import FilamentPanel from "./filament-panel";
@@ -193,52 +194,61 @@ export default function Dashboard({account,signOut,onExpired}) {
   const [error, setError] = useState("");
   const [now, setNow] = useState(0);
   const [refresh, setRefresh] = useState(0);
+  const [updates, setUpdates] = useState("connecting");
   const reload = () => setRefresh(t => t + 1);
   useEffect(() => {
-    let active = true;
-    let timer;
-    let request;
-    let generation = 0;
-    async function poll() {
+    let active = true, inFlight = false, again = false, live = false;
+    let timer, request, stopUpdates;
+    async function refreshData() {
       if (document.hidden || !active) return;
-      const run = ++generation;
+      if (inFlight) { again = true; return; }
+      clearTimeout(timer);
+      inFlight = true;
       request = new AbortController();
-      const timeout = setTimeout(() => request.abort(), 18_000);
+      const timeout = setTimeout(() => request.abort(),18_000);
       try {
-        const {payload: value} = await api("/api/devices", undefined, request.signal);
-        if (!active || generation !== run) return;
+        const {payload:value} = await api("/api/devices",undefined,request.signal);
+        if (!active) return;
         if (!Array.isArray(value)) throw new Error("Unexpected device data format.");
         setDevices(value); setError("");
       } catch (e) {
-        if (!active || generation !== run) return;
-        if (e.status === 401) {
-          onExpired();
-          return;
-        }
+        if (!active) return;
+        if (e.status === 401) { active = false; stopUpdates?.(); onExpired(); return; }
         setError(e.status ? e.message : "Lost connection to the cloud.");
+        // A failed event-triggered read needs a bounded retry even without another event.
+        if (live) timer = setTimeout(refreshData,5000);
       } finally {
         clearTimeout(timeout);
-        if (active && generation === run && !document.hidden) {
+        inFlight = false;
+        if (active && !document.hidden) {
           setNow(Date.now());
-          timer = setTimeout(poll, 5000);
+          if (again) { again = false; clearTimeout(timer); timer = setTimeout(refreshData,100); }
+          else if (!live) timer = setTimeout(refreshData,5000);
         }
       }
     }
-    function visibilityChanged() {
-      generation++;
-      clearTimeout(timer);
-      request?.abort();
-      if (!document.hidden) { setNow(Date.now()); poll(); }
+    function startUpdates() {
+      stopUpdates?.();
+      stopUpdates = subscribeUpdates({changed:refreshData,expired:onExpired,status:mode => {
+        if (!active) return;
+        live = mode === 'live';
+        setUpdates(mode);
+        clearTimeout(timer);
+        if (!live) refreshData();
+      }});
     }
-    document.addEventListener("visibilitychange", visibilityChanged);
-    poll();
-    return () => {
-      active = false;
+    function visibilityChanged() {
       clearTimeout(timer);
-      request?.abort();
-      document.removeEventListener("visibilitychange", visibilityChanged);
+      if (document.hidden) { stopUpdates?.(); stopUpdates = undefined; }
+      else { startUpdates(); refreshData(); }
+    }
+    document.addEventListener("visibilitychange",visibilityChanged);
+    if (!document.hidden) { startUpdates(); refreshData(); }
+    return () => {
+      active = false; clearTimeout(timer); request?.abort(); stopUpdates?.();
+      document.removeEventListener("visibilitychange",visibilityChanged);
     };
-  }, [refresh]);
+  }, [refresh,onExpired]);
   // Revoke controls locally when a cloud request takes longer than its freshness window.
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 2000);
@@ -271,6 +281,7 @@ export default function Dashboard({account,signOut,onExpired}) {
       <Brand />
       <Install />
     </header>
+    <p className="stale-note" role="status">{updates === "live" ? "Live updates" : updates === "connecting" ? "Connecting to updates…" : updates === "fallback" ? "Live connection interrupted · polling fallback" : "Cloud polling"}</p>
     <div className="toolbar">
       {tab === "monitor" && devices?.length > 0 && <label className="box-picker"><span className="sr-only">Choose box</span>
         <select value={selected?.slot || "all"} onChange={event => setSelectedSlot(event.target.value)}>

@@ -1,8 +1,9 @@
 #include "nfc_shadow.h"
 #include "nfc/service.h"
+#include "nfc/weight_baseline.h"
 #include <date_time.h>
 #include <errno.h>
-#include <net/nrf_cloud_coap.h>
+#include "transport.h"
 #include <string.h>
 #include <zephyr/sys/util.h>
 
@@ -100,10 +101,25 @@ void nfc_shadow_command(const cJSON *cmd)
 		q.expected_uid = uid;
 		if (!strcmp(op, "init")) {
 			q.action = NFC_INITIALIZE;
-		} else if (!strcmp(op, "write")) {
+		} else if (!strcmp(op, "write") || !strcmp(op, "provision") || !strcmp(op, "replace")) {
 			q.action = NFC_EDIT;
 			q.edits = edits;
 			command_error = parse_write(cmd, edits, rgb, &q.count);
+			if (!command_error && (!strcmp(op, "provision") || !strcmp(op, "replace"))) {
+				const cJSON *grams = cJSON_GetObjectItemCaseSensitive(cmd, "initialG");
+				if (!cJSON_IsNumber(grams) || grams->valuedouble != grams->valueint ||
+				    grams->valueint < (!strcmp(op, "replace") ? 0 : 1) || grams->valueint > 5000) {
+					command_error = -ERANGE;
+				} else {
+					q.action = !strcmp(op, "replace") ? NFC_REPLACE : NFC_PROVISION;
+					if (q.action == NFC_REPLACE) {
+						const char *confirm = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(cmd, "confirmUid"));
+						uint8_t confirmed[7];
+						if (nfc_parse_uid(confirm, confirmed) || memcmp(confirmed, uid, 7)) command_error = -EINVAL;
+					}
+					q.remaining_g = grams->valueint;
+				}
+			}
 		} else {
 			command_error = -EINVAL;
 		}
@@ -153,8 +169,14 @@ int nfc_shadow_report(void)
 	if (r.selected) {
 		bin2hex(r.uid, 7, uid, sizeof(uid));
 	}
+	bool reset_pending = false;
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+	struct weight_baseline baseline;
+	if (r.selected) reset_pending = weight_baseline_load(r.uid, &baseline) == -EINPROGRESS;
+#endif
 	bool data = rev && !error && r.formatted;
-	bool ok = state && cJSON_AddNumberToObject(state, "api", 2) &&
+	bool ok = state && cJSON_AddNumberToObject(state, "api", IS_ENABLED(CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER) ? 4 : 3) &&
+		  cJSON_AddBoolToObject(state, "resetPending", reset_pending) &&
 		  cJSON_AddStringToObject(state, "state",
 					  !rev      ? "idle"
 					  : error   ? outcome(error)
@@ -180,12 +202,14 @@ int nfc_shadow_report(void)
 		     cJSON_AddStringToObject(state, "outcome", outcome(command_error));
 	}
 	char *json = ok ? cJSON_PrintUnformatted(root) : NULL;
-	int rc = json ? nrf_cloud_coap_shadow_state_update(json) : -ENOMEM;
+	int rc = json ? dryspool_cloud_report(json) : -ENOMEM;
 	cJSON_free(json);
 	cJSON_Delete(root);
 	if (!rc) {
+#ifdef CONFIG_NRF_CLOUD_COAP
 		cJSON_Delete(ack);
 		ack = NULL;
+#endif
 		advertised = true;
 		last_revision = rev;
 	}

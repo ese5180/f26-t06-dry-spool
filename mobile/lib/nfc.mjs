@@ -1,16 +1,17 @@
 import {randomInt} from 'node:crypto';
 import {ApiError} from './http.mjs';
-import {currentFilament, savedFilament, shadowProfile, specifications} from './filament.mjs';
+import {currentFilament, savedFilament, shadowProfile, specifications, filamentProfile} from './filament.mjs';
 
 import {materialTypes} from './tag-materials.mjs';
 
 export function tagState(shadow, now = Date.now()) {
   const tag = shadow.reported?.nfc;
   const sample = shadow.reported?.dryspool;
-  if (![1,2].includes(tag?.api) || !Number.isSafeInteger(sample?.sample_ms) || sample.nfc_ms !== sample.sample_ms) return null;
+  if (![1,2,3,4].includes(tag?.api) || !Number.isSafeInteger(sample?.sample_ms) || sample.nfc_ms !== sample.sample_ms) return null;
   const desired = shadow.desired?.config?.nfc;
   return {
-    specs: tag.api === 2 ? Object.fromEntries(Object.keys(specifications)
+    canProvision: tag.api >= 3, canReset: tag.api >= 4, resetPending: tag.resetPending === true,
+    specs: tag.api >= 2 ? Object.fromEntries(Object.keys(specifications)
       .filter(key => Number.isFinite(tag[key]) && tag[key] >= specifications[key].min)
       .map(key => [key,Number(tag[key].toFixed(4))])) : {},
     state: tag.state, uid: /^[0-9a-f]{14}$/i.test(tag.uid) ? tag.uid.toLowerCase() : null,
@@ -47,7 +48,7 @@ export function displayedFilament(shadow, tag = tagState(shadow)) {
 
 export async function commandTag(serial, input, read, clock = Date.now) {
   const op = input?.op;
-  if (!['scan','init','write'].includes(op)) throw new ApiError(400,'Choose a tag operation.');
+  if (!['scan','init','write','provision','replace'].includes(op)) throw new ApiError(400,'Choose a tag operation.');
   const shadow = await read(serial);
   const now = clock(), tag = tagState(shadow,now);
   const age = now - (shadow.reported?.dryspool?.sample_ms || 0);
@@ -55,23 +56,38 @@ export async function commandTag(serial, input, read, clock = Date.now) {
   if (tag.pending) throw new ApiError(409,'The box is still processing the previous request.');
   const command = {op, request: randomInt(1,0x7fffffff), expires: Math.floor(now/1000)+45};
   if (op !== 'scan') {
-    if (!tag.uid || tag.uid !== input.uid || tag.state !== (op === 'init' ? 'blank' : 'ready'))
+    if (!tag.uid || tag.uid !== input.uid || (tag.state !== (['init','provision'].includes(op) ? 'blank' : 'ready') && !(op === 'replace' && tag.resetPending)))
       throw new ApiError(409,'Scan the tag again before writing.');
     command.uid = tag.uid;
   }
-  if (op === 'write') {
-    const profile = displayedFilament(shadow,tag);
+  if (op === 'replace' && (!tag.canReset || input.confirmUid !== tag.uid))
+    throw new ApiError(409,'Confirm the current tag UID to reset this spool.');
+  if (op === 'write' || op === 'provision' || op === 'replace') {
+    const profile = op === 'replace' ? filamentProfile(input.profile) : displayedFilament(shadow,tag);
     if (!profile || !profile.colorHex) throw new ApiError(400,'Save a filament profile with a color swatch first.');
     const type = Object.entries(materialTypes).find(([,name]) => name === profile.material.toUpperCase());
     if (!type) throw new ApiError(400,'Choose a specific supported material for the tag.');
     if (Buffer.byteLength(profile.brand) > 31) throw new ApiError(400,'Tag brand must fit in 31 UTF-8 bytes.');
     const keys = Object.keys(specifications);
-    if (shadow.reported.nfc.api === 2) {
+    if (shadow.reported.nfc.api >= 2) {
       command.specs = Object.fromEntries(keys.map(key => [key,profile[key] ?? null]));
     } else if (keys.some(key => profile[key] != null)) {
       throw new ApiError(409,'Update the box firmware to write weights and print settings.');
     }
-    Object.assign(command,{type:Number(type[0]), name:profile.productName || tag.name || profile.material, color:profile.colorHex, brand:profile.brand});
+    Object.assign(command,{type:Number(type[0]), name:profile.productName || (op === 'replace' ? profile.material : tag.name || profile.material), color:profile.colorHex, brand:profile.brand});
+  }
+  if (op === 'provision' || op === 'replace') {
+    if (!tag.canProvision) throw new ApiError(409,'Update the box firmware to initialize a new spool.');
+    if (!Number.isSafeInteger(input.initialG) || input.initialG < (op === 'replace' ? 0 : 1) || input.initialG > 5000)
+      throw new ApiError(400,'Enter a valid whole-gram initial remaining weight (new spool: 1–5000; reset: 0–5000).');
+    command.initialG = input.initialG;
+    // New, unused spool: nominal capacity and initial remaining are the same.
+    if (op === 'provision') command.specs.nominalG = input.initialG;
+    else {
+      if (!Number.isFinite(command.specs.nominalG) || command.specs.nominalG < 1 || input.initialG > command.specs.nominalG)
+        throw new ApiError(400,'Enter the full filament capacity, at least as large as its remaining weight.');
+      command.confirmUid = tag.uid;
+    }
   }
   await read(serial,{desired:{config:{nfc:command}}});
   return {request:command.request,expires:command.expires};
@@ -105,6 +121,18 @@ export async function performTagAction(serial, input, read, clock = Date.now,
     const tag = tagState(shadow, clock());
     if (tag?.request !== command.request) continue;
     if (tag.outcome !== 'ok') throw new ApiError(409, errors[tag.outcome] || 'Tag operation failed. Try again.');
+    if (!importing && ['provision','replace'].includes(input.op)) {
+      if (tag.state !== 'ready' || tag.uid !== input.uid || tag.remaining !== input.initialG ||
+          tag.specs.nominalG !== (input.op === 'replace' ? input.profile.nominalG : input.initialG))
+        throw new ApiError(409,'The tag changed after setup. Read it again to check its weight.');
+      const profile = tagProfile(tag,started,true);
+      // Do not leave an older manually entered capacity masking the new tag value.
+      if (profile && (currentFilament(config)?.updatedMs || 0) < started) {
+        await read(serial,{desired:{config:{readFilament:shadowProfile(profile)}}});
+        return {...command,state:tag.state,profile};
+      }
+      return {...command,state:tag.state};
+    }
     if (!importing) {
       const brandKept = input.op === 'write' && !config.nfc.brand && Boolean(tag.brand);
       return {...command, state:tag.state, brandKept};

@@ -1,4 +1,5 @@
 #include "scale_adapter.h"
+#include "weight_transaction.h"
 #include "scale_trigger.h"
 #include "service.h"
 #include "weight_baseline.h"
@@ -20,11 +21,13 @@ static struct k_spinlock published_lock;
 static struct weight_baseline published;
 static int64_t published_ms;
 static bool published_valid;
+static unsigned published_generation;
 
 static void publish_baseline(const struct weight_baseline *b, int64_t ms)
 {
 	k_spinlock_key_t key = k_spin_lock(&published_lock);
 	published_valid = b != NULL;
+	published_generation = nfc_weight_generation();
 	if (b) {
 		published = *b;
 		published_ms = ms;
@@ -44,7 +47,7 @@ int nfc_observe_weight(bool valid, int gross_g)
 		return -1;
 	}
 	k_spinlock_key_t key = k_spin_lock(&published_lock);
-	int result = published_valid && o.ms - published_ms <= MAX_AGE_MS &&
+	int result = published_valid && published_generation == nfc_weight_generation() && o.ms - published_ms <= MAX_AGE_MS &&
 		!memcmp(p.channel, published.calibration, sizeof(p.channel))
 		? weight_baseline_remaining(&published, gross_g) : -1;
 	k_spin_unlock(&published_lock, key);
@@ -59,16 +62,26 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 	struct weight_baseline baseline = {0};
 	bool loaded = false, have_tag = false, bound = false;
 	bool encounter_pending = false;
-	unsigned seen = 0;
+	unsigned seen = 0, reset_generation = 0;
 	int anchor = 0, stable = 0;
 	int64_t next_write = 0, next_bind = 0, last_weight = 0, next_probe = 0;
-	int64_t retry_after = 0;
+	int64_t retry_after = 0, reset_after = -1;
 	k_timeout_t wait = K_FOREVER;
 	struct observation o = {0};
 	for (;;) {
 		struct observation incoming;
 		bool new_weight = k_msgq_get(&samples, &incoming, wait) == 0;
+		nfc_weight_lock();
+		if (reset_generation != nfc_weight_generation()) {
+			reset_generation = nfc_weight_generation();
+			reset_after = nfc_weight_reset_ms();
+			have_tag = bound = loaded = false;
+			stable = 0;
+			next_bind = 0;
+			publish_baseline(NULL, 0);
+		}
 		wait = K_FOREVER;
+		if (new_weight && incoming.ms <= reset_after) goto cycle_done;
 		enum mount_event event = MOUNT_NONE;
 		if (new_weight) {
 			o = incoming;
@@ -107,7 +120,7 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 		if (!state.mounted || !state.load_present ||
 		    k_uptime_get() - o.ms > MAX_AGE_MS) {
 			publish_baseline(NULL, 0);
-			continue;
+			goto cycle_done;
 		}
 		wait = K_MSEC(PRESENT_POLL_MS);
 		bool found = revision != seen && !last_error && recent.selected;
@@ -151,7 +164,7 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 		if (!have_tag || !mounted.formatted || mounted.remaining_g < 0 ||
 		    mounted.full_g < mounted.remaining_g || !profile_get(&p)) {
 			publish_baseline(NULL, 0);
-			continue;
+			goto cycle_done;
 		}
 		if (bound && memcmp(p.channel, baseline.calibration, sizeof(p.channel))) {
 			bound = false;
@@ -160,14 +173,14 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 		if (!bound) {
 			publish_baseline(NULL, 0);
 			if (stable < 3 || k_uptime_get() < next_bind) {
-				continue;
+				goto cycle_done;
 			}
 			next_bind = k_uptime_get() + 5000;
 			if (!loaded) {
 				int rc = weight_baseline_load(mounted.uid, &baseline);
 				if (rc && rc != -ENOENT && rc != -EBADMSG) {
 					LOG_WRN("Baseline load failed (%d); no tag write", rc);
-					continue;
+					goto cycle_done;
 				}
 				loaded = true;
 				if (rc) {
@@ -191,7 +204,7 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 			}
 			if (rc) {
 				LOG_WRN("Baseline unavailable (%d); check initial tag mass/storage", rc);
-				continue;
+				goto cycle_done;
 			}
 			baseline = next;
 			bound = true;
@@ -201,7 +214,7 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 		int remaining = weight_baseline_remaining(&baseline, o.gross);
 		if (remaining < 0) {
 			publish_baseline(NULL, 0);
-			continue;
+			goto cycle_done;
 		}
 		publish_baseline(&baseline, o.ms);
 		bool encounter_update = encounter_pending &&
@@ -212,7 +225,7 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 		if (k_uptime_get() < retry_after || stable < 3 || (!encounter_update &&
 		    (!new_weight || o.ms < next_write ||
 		     abs(remaining - baseline.confirmed_g) < 10))) {
-			continue;
+			goto cycle_done;
 		}
 		/* Persist intent before touching the tag, so a restart can recognize
 		 * either the old value or the successfully written pending value. */
@@ -222,7 +235,7 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 		int rc = weight_baseline_save(&next);
 		if (rc) {
 			LOG_WRN("Baseline intent save failed (%d); tag unchanged", rc);
-			continue;
+			goto cycle_done;
 		}
 		baseline = next;
 		retry_after = k_uptime_get() + 1000;
@@ -248,6 +261,8 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 			next_bind = 0;
 			publish_baseline(NULL, 0);
 		}
+cycle_done:
+		nfc_weight_unlock();
 	}
 }
 K_THREAD_DEFINE(nfc_scale_thread, 4096, scale_nfc_worker, NULL, NULL, NULL, 8, 0, 0);

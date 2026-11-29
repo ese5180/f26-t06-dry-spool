@@ -1,7 +1,7 @@
 #include <errno.h>
 #include <date_time.h>
 #include <memfault/metrics/metrics.h>
-#include <net/nrf_cloud_coap.h>
+#include "transport.h"
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
@@ -50,8 +50,7 @@ int dryspool_telemetry_send_latest(bool (*session_ready)(void))
 		if (!dryspool_sample_is_fresh(&s, k_uptime_get())) {
 			break;
 		}
-		int rc = nrf_cloud_coap_sensor_send(channels[i].app_id, channels[i].value,
-						    timestamp, true);
+		int rc = dryspool_cloud_sensor_send(channels[i].app_id, channels[i].value, timestamp);
 		if (rc) {
 			LOG_WRN("CoAP send %s failed: %d", channels[i].app_id, rc);
 			return rc;

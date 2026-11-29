@@ -5,7 +5,9 @@ enum nfc_action {
 	NFC_SCAN,
 	NFC_INITIALIZE,
 	NFC_EDIT,
-	NFC_REMAINING
+	NFC_REMAINING,
+	NFC_REPLACE, /* Explicitly confirmed replacement of an existing spool. */
+	NFC_PROVISION /* Blank tag only: metadata and initial mass in one verified write. */
 };
 struct nfc_edit {
 	enum spool_key key;

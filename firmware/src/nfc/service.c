@@ -1,4 +1,6 @@
 #include "service.h"
+#include "weight_transaction.h"
+#include "weight_baseline.h"
 #include "tag_memory.h"
 #include <errno.h>
 #include <string.h>
@@ -126,7 +128,7 @@ static int run(const struct nfc_request *req, struct nfc_result *out)
 	memcpy(updated, original, sizeof(updated));
 	struct spool_tag model;
 	rc = spool_tag_open(updated, sizeof(updated), &model);
-	if (rc && (req->action == NFC_INITIALIZE || req->action == NFC_SCAN)) {
+	if (rc && (req->action == NFC_INITIALIZE || req->action == NFC_PROVISION || req->action == NFC_SCAN)) {
 		struct tag_record record;
 		int blank = type2_format(updated, sizeof(updated), &record);
 		if (blank) {
@@ -138,13 +140,37 @@ static int run(const struct nfc_request *req, struct nfc_result *out)
 		}
 		rc = spool_tag_open(updated, sizeof(updated), &model);
 	}
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+	if (rc && req->action == NFC_REPLACE) {
+		struct weight_baseline pending;
+		if (weight_baseline_load(tag.uid, &pending) == -EINPROGRESS) rc = 0;
+	}
+#endif
 	if (rc) {
 		return rc;
+	}
+	/* Never reset an existing spool, even if a stale cloud request says blank. */
+	if (req->action == NFC_PROVISION && !out->blank) {
+		return -ESTALE;
+	}
+	if (req->action == NFC_REPLACE) {
+#ifndef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+		return -ENOTSUP;
+#else
+		/* Only replace a recognized spool record; never format unrelated data. */
+		memset(updated, 0, sizeof(updated));
+		struct tag_record fresh;
+		rc = type2_format(updated, sizeof(updated), &fresh);
+		if (!rc) rc = spool_tag_open(updated, sizeof(updated), &model);
+		if (rc) return rc;
+#endif
 	}
 	switch (req->action) {
 	case NFC_INITIALIZE:
 	case NFC_SCAN:
 		break;
+	case NFC_REPLACE:
+	case NFC_PROVISION:
 	case NFC_EDIT:
 		if (!req->count || !req->edits) {
 			return -EINVAL;
@@ -156,6 +182,10 @@ static int run(const struct nfc_request *req, struct nfc_result *out)
 		}
 		if (!rc) {
 			rc = spool_validate_temperatures(&model);
+		}
+		if (!rc && (req->action == NFC_PROVISION || req->action == NFC_REPLACE)) {
+			rc = req->remaining_g >= (req->action == NFC_REPLACE ? 0 : 1) && req->remaining_g <= 5000
+				? spool_set_remaining_value(&model, req->remaining_g) : -ERANGE;
 		}
 		break;
 	case NFC_REMAINING:
@@ -175,12 +205,27 @@ static int run(const struct nfc_request *req, struct nfc_result *out)
 	if (rc) {
 		return rc;
 	}
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+	if (req->action == NFC_REPLACE) {
+		rc = tag_check_writable(req->expected_uid);
+		if (rc) return rc;
+		rc = weight_baseline_reset_begin(req->expected_uid);
+		if (rc) return rc;
+		nfc_weight_invalidated();
+	}
+#endif
 	if (req->action != NFC_SCAN) {
 		rc = tag_commit_image(&tag, req->expected_uid, original, updated, &model.record);
 		if (rc) {
 			return rc;
 		}
 	}
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+	if (req->action == NFC_REPLACE) {
+		rc = weight_baseline_reset_finish(req->expected_uid);
+		if (rc) return rc;
+	}
+#endif
 	out->blank = false;
 	describe(&model, out);
 	return 0;
@@ -200,12 +245,16 @@ static int execute_locked(const struct nfc_request *request, struct nfc_result *
 
 int nfc_execute(const struct nfc_request *request, struct nfc_result *out)
 {
+	bool replacing = request->action == NFC_REPLACE;
+	if (replacing) nfc_weight_lock();
 	if (k_mutex_lock(&reader_mutex, K_MSEC(300))) {
+		if (replacing) nfc_weight_unlock();
 		*out = (struct nfc_result){.type = -1, .remaining_g = -1, .full_g = -1, .empty_g = -1};
 		return -EBUSY;
 	}
 	int rc = execute_locked(request, out);
 	k_mutex_unlock(&reader_mutex);
+	if (replacing) nfc_weight_unlock();
 	return rc;
 }
 

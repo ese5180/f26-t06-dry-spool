@@ -1,5 +1,7 @@
 # DrySpool web Dashboard
 
+Event-driven cloud transport and Vercel push setup: [implementation and activation guide](../docs/EVENT_DRIVEN_COMMUNICATION.md). CoAP and browser polling remain the default until the opt-in profiles are enabled.
+
 The Dashboard reads each box's temperature, humidity, filament remaining, fan
 and firmware state from nRF Cloud. Sign in with your DrySpool account. **Monitor** shows readings,
 **Devices** manages boxes, and **Settings** contains account controls. The
@@ -33,7 +35,7 @@ when a fresh reading is available. Custom materials do not receive guessed limit
 
 ### Physical spool tags
 
-On NFC-enabled boxes, **Read from tag** copies the confirmed tag material, color and brand into the selected box’s Filament profile. A successful read persists across refreshes. A blank tag offers **Initialize tag** and leaves the profile in place. **Write to tag** copies the saved profile to the scanned UID and verifies the write on the box. Weight is preserved. A color swatch is identified by its hex value. Save or cancel an open edit to enable the tag buttons. See the [reader setup and hardware checks](../docs/ntag215.md).
+On NFC-enabled boxes, **Read from tag** copies the confirmed tag material, color and brand into the selected box’s Filament profile. A successful read persists across refreshes. A blank tag offers **Set up new spool** on NFC API v3 firmware; older firmware shows an update notice. **Write to tag** copies the saved profile to the scanned UID and verifies the write on the box. Weight is preserved. A color swatch is identified by its hex value. Save or cancel an open edit to enable the tag buttons. See the [reader setup and hardware checks](../docs/ntag215.md).
 
 ## Configure a development or staging instance
 
@@ -90,3 +92,25 @@ Test actual inbox delivery and recovery before inviting external customers.
 5. Verify a second account cannot read or operate the first account's box.
 
 See [firmware verification](../firmware/README.md#verify-a-signed-firmware-update) for signed updates.
+
+### Set up a new, unused spool without UART
+
+1. Save the material and color swatch in **Edit filament**.
+2. Place the spool on the calibrated holder with its blank tag in range; choose **Read from tag**.
+3. Enter **New filament net weight (g)** (for example `1000`, excluding the spool) and choose **Set up new spool**.
+4. Wait for the verified tag receipt. The command writes metadata, nominal capacity and initial remaining mass together. Keep the spool still: the existing weight worker automatically saves its UID-specific baseline after three stable calibrated observations.
+5. The tag confirmation is not a baseline confirmation. **Live remaining** appears only when valid weight telemetry arrives; otherwise the page asks the user to wait for stable calibrated weighing.
+
+This operation is only for blank tags and requires NFC API v3. It does not expose arbitrary resets of used-spool remaining mass. The server checks ownership, freshness, pending requests, the scanned UID, material/color and integer mass (1–5000 g). Firmware independently checks the physical UID and blank state before writing. Existing tag edits still preserve remaining mass. No calibration, platform zero, fan setting or other UID's baseline is changed. Network timeouts require reading the tag again before retrying; a successful write whose acknowledgement was lost may already have initialized it.
+
+Software validation (2026-11-30): 30 mobile tests, production web build, signed MQTT/NFC firmware build, four QEMU service tests and existing fixed-baseline tests passed. End-to-end blank-tag hardware validation is pending until the assembled board is connected.
+
+### Replace an existing spool (NFC API v4)
+
+Choose **Read from tag**, then **Reset this spool**. The reset form starts with fresh fields rather than copying the old spool: fill material, color, optional product/brand/printing specifications, labeled capacity, and initial remaining mass. For a new 1 kg spool, use 1000 g for both; for a used spool, enter its actual remaining mass. Empty optional fields are cleared. Check the confirmation naming the current UID, then choose **Reset and save new details**. Cancel does not write anything.
+
+Reset replaces the recognized tag's user data and invalidates only that UID's stored weighing baseline. The hardware UID, calibration, platform zero, fan thresholds and other UIDs' baselines are retained. The new baseline is established by stable calibrated weighing after the verified reset; the tag receipt alone is not a baseline confirmation. Firmware v1–v3 devices show an upgrade notice and cannot receive reset commands from this UI.
+
+A persistent per-UID reset marker blocks automatic weight writes if reset is interrupted. Keep the same tag in range, read again and retry reset with explicit UID confirmation. The firmware can recover a partially written tag only when that UID has its own pending reset marker. It does not blindly erase arbitrary unsupported tags. Multi-page tag writes are not atomic on power loss.
+
+Validation: 33 mobile tests; 7 real-service QEMU cases; 13 NFC/worker regression cases (including resetting a still-mounted UID); host settings test proving selected-UID deletion and byte-identical other baseline/calibration/zero/threshold records. Production web and signed firmware builds pass. Board flashing and physical reset testing deferred at the user's request.

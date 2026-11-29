@@ -1,0 +1,4 @@
+tests:
+  dryspool.nfc_provision:
+    tags: [nfc]
+    platform_allow: [qemu_cortex_m3, native_sim/native/64]

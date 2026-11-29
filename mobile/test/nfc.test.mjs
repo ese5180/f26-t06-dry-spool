@@ -121,3 +121,82 @@ test('newly reported spool wins on page load and refresh, while a manual edit st
   assert.equal(s.desired.config.nfc.color,'#24AB36');
   assert.equal(s.desired.config.filament.tagUid,uid);
 });
+
+test('new spool sends one blank-only command with initial net mass and preserves stored config', async () => {
+  const s=shadow(); Object.assign(s.reported.nfc,{api:3,state:'blank',remaining:-1});
+  s.desired.config.fan={mode:'auto'};
+  s.desired.config.filament.nominalG=750;
+  const previous=structuredClone(s);
+  let sent;
+  await commandTag('box',{op:'provision',uid,initialG:1000},async(_,patch)=>{
+    if(patch)sent=patch; else return s;
+  },()=>now);
+  assert.equal(sent.desired.config.nfc.initialG,1000);
+  assert.equal(sent.desired.config.nfc.specs.nominalG,1000);
+  assert.equal(sent.desired.config.nfc.uid,uid);
+  assert.equal(sent.desired.config.nfc.type,1);
+  assert.deepEqual(Object.keys(sent.desired.config),['nfc']);
+  assert.deepEqual(s,previous);
+  assert.equal(tagState(s,now).canProvision,true);
+});
+
+test('new spool rejects invalid mass, old firmware, nonblank tags and changed UID without writes', async () => {
+  const cases=[...[-1,0,5001,1.5,'1000',null,undefined].map(initialG=>({initialG,status:400})),
+    {change:s=>s.reported.nfc.api=2,status:409},
+    {change:s=>s.reported.nfc.state='ready',status:409},
+    {change:s=>s.reported.nfc.uid='04111111111111',status:409}];
+  for(const c of cases){
+    const s=shadow();Object.assign(s.reported.nfc,{api:3,state:'blank',remaining:-1});c.change?.(s);
+    await assert.rejects(commandTag('box',{op:'provision',uid,initialG:'initialG' in c ? c.initialG :1000},
+      async(_,patch)=>{assert.equal(patch,undefined);return s;},()=>now),{status:c.status});
+  }
+});
+
+test('provision waits for a matching device receipt and does not claim a weighing baseline', async () => {
+  const {s,run}=deviceReceipt('ready','ok',s=>Object.assign(s.reported.nfc,{remaining:1000,nominalG:1000}));Object.assign(s.reported.nfc,{api:3,state:'blank',remaining:-1});
+  const result=await run({op:'provision',uid,initialG:1000,wait:true});
+  assert.equal(result.state,'ready');
+  assert.equal('baseline' in result,false);
+  assert.equal(result.profile.nominalG,1000);
+  assert.equal(currentFilament(s.desired.config).nominalG,1000);
+  assert.equal(s.desired.config.nfc.initialG,1000);
+});
+
+test('reset requires API 4 and exact UID confirmation; uses fresh replacement profile',async()=>{
+ const s=shadow();Object.assign(s.reported.nfc,{api:4,name:'Old spool'});
+ const profile={material:'PLA',colorHex:'#112233',brand:'',nominalG:1000};
+ let sent;
+ const read=async(_,patch)=>{if(patch)sent=patch;return s;};
+ for(const input of [{},{confirmUid:'04111111111111'}]){
+  await assert.rejects(commandTag('box',{op:'replace',uid,initialG:800,profile,...input},read,()=>now),{status:409});
+  assert.equal(sent,undefined);
+ }
+ await commandTag('box',{op:'replace',uid,confirmUid:uid,initialG:800,profile},read,()=>now);
+ assert.equal(sent.desired.config.nfc.op,'replace');
+ assert.equal(sent.desired.config.nfc.type,0);
+ assert.equal(sent.desired.config.nfc.brand,'');
+ assert.equal(sent.desired.config.nfc.name,'PLA');
+ assert.equal(sent.desired.config.nfc.initialG,800);
+ assert.equal(sent.desired.config.nfc.specs.nominalG,1000);
+ assert.deepEqual(Object.keys(sent.desired.config),['nfc']);
+ s.reported.nfc.api=3;
+ await assert.rejects(commandTag('box',{op:'replace',uid,confirmUid:uid,initialG:800,profile},read,()=>now),{status:409});
+});
+
+test('reset refuses excess mass and does not overwrite newer edits after receipt',async()=>{
+ const profile={material:'PLA',colorHex:'#112233',brand:'',nominalG:1000};
+ const {s,run}=deviceReceipt('ready','ok',s=>Object.assign(s.reported.nfc,{remaining:800,nominalG:1000}));
+ Object.assign(s.reported.nfc,{api:4});
+ await assert.rejects(run({op:'replace',uid,confirmUid:uid,initialG:1001,profile,wait:true}),{status:400});
+ const result=await run({op:'replace',uid,confirmUid:uid,initialG:800,profile,wait:true});
+ assert.equal(result.profile.nominalG,1000);
+ assert.equal(s.desired.config.nfc.initialG,800);
+});
+
+test('interrupted reset can retry only with matching UID and explicit confirmation',async()=>{
+ const s=shadow();Object.assign(s.reported.nfc,{api:4,state:'unsupported',resetPending:true});
+ const input={op:'replace',uid,confirmUid:uid,initialG:1000,profile:{material:'PLA',colorHex:'#112233',nominalG:1000}};
+ assert.ok((await commandTag('box',input,async()=>s,()=>now)).request);
+ s.reported.nfc.resetPending=false;
+ await assert.rejects(commandTag('box',input,async()=>s,()=>now),{status:409});
+});
