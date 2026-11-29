@@ -35,18 +35,32 @@ ZTEST(ntag, test_metadata_round_trip)
 }
 ZTEST(ntag, test_scale_independent_remaining)
 {
-	zassert_equal(spool_set_remaining(&tag, 800), -ENOENT);
+	zassert_equal(spool_set_remaining_value(&tag, 620), -ENOENT);
 	zassert_ok(spool_set_number(&tag, SPOOL_NOMINAL, 1000));
 	zassert_ok(spool_set_number(&tag, SPOOL_FULL, 990));
 	zassert_ok(spool_set_number(&tag, SPOOL_EMPTY, 200));
-	zassert_ok(spool_set_remaining(&tag, 820));
+	zassert_ok(spool_set_remaining_value(&tag, 620));
 	double v;
 	zassert_ok(spool_get_remaining(&tag, &v));
 	zassert_true(v == 620);
 	zassert_ok(spool_tag_number(tag.aux, 0, &v));
 	zassert_true(v == 370);
-	zassert_equal(spool_set_remaining(&tag, 199), -ERANGE);
-	zassert_equal(spool_set_remaining(&tag, 1191), -ERANGE);
+	zassert_equal(spool_set_remaining_value(&tag, -1), -ERANGE);
+	zassert_equal(spool_set_remaining_value(&tag, 991), -ERANGE);
+}
+ZTEST(ntag, test_remaining_without_empty_spool_mass)
+{
+	zassert_ok(spool_set_number(&tag, SPOOL_FULL, 1000));
+	zassert_ok(spool_set_remaining_value(&tag, 500));
+	double value;
+	zassert_ok(spool_get_remaining(&tag, &value));
+	zassert_equal(value, 500);
+	zassert_ok(spool_set_remaining_value(&tag, 475));
+	zassert_ok(spool_get_remaining(&tag, &value));
+	zassert_equal(value, 475);
+	zassert_equal(spool_tag_number(tag.main, SPOOL_EMPTY, &value), -ENOENT);
+	zassert_equal(spool_set_remaining_value(&tag, -1), -ERANGE);
+	zassert_equal(spool_set_remaining_value(&tag, 1001), -ERANGE);
 }
 ZTEST(ntag, test_unknown_fields_and_neighbor_records)
 {
@@ -174,7 +188,7 @@ ZTEST(ntag,test_official_payload_with_uri_and_unknown_keys)
 	zassert_equal(name.size,14); zassert_mem_equal(name.data,"PETG Jet Black",14);
 	double v;
 	zassert_ok(spool_tag_number(tag.main,SPOOL_FULL,&v)); zassert_true(v==1050);
-	zassert_ok(spool_set_remaining(&tag,900));
+	zassert_ok(spool_set_remaining_value(&tag,620));
 	zassert_ok(spool_get_remaining(&tag,&v)); zassert_true(v==620);
 	zassert_equal(bytes[4],0x91); /* Earlier URI record keeps MB. */
 }
@@ -184,7 +198,7 @@ ZTEST(ntag, test_profile_edits_preserve_measured_weight_and_validate_ranges)
 	double remaining;
 	zassert_ok(spool_set_number(&tag, SPOOL_NOMINAL, 1000));
 	zassert_ok(spool_set_number(&tag, SPOOL_EMPTY, 200));
-	zassert_ok(spool_set_remaining(&tag, 820));
+	zassert_ok(spool_set_remaining_value(&tag, 620));
 	zassert_ok(spool_set_number(&tag, SPOOL_NOMINAL, 750));
 	zassert_equal(spool_set_number(&tag, SPOOL_NOMINAL, 500), -ERANGE);
 	zassert_ok(spool_get_remaining(&tag, &remaining));

@@ -158,8 +158,16 @@ static int run(const struct nfc_request *req, struct nfc_result *out)
 			rc = spool_validate_temperatures(&model);
 		}
 		break;
-	case NFC_GROSS:
-		rc = spool_set_remaining(&model, req->gross_g);
+	case NFC_REMAINING:
+		/* Reject external edits; a previously completed identical write is
+		 * safe to retry after an interrupted local confirmation save. */
+		describe(&model, out);
+		if (out->full_g != req->expected_full_g ||
+		    (out->remaining_g != req->expected_remaining_g &&
+		     out->remaining_g != req->remaining_g)) {
+			return -ESTALE;
+		}
+		rc = spool_set_remaining_value(&model, req->remaining_g);
 		break;
 	default:
 		return -EINVAL;

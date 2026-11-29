@@ -74,9 +74,6 @@ endif
 
 endmenu
 
-if NRF_CLOUD_MQTT
-module-str = MQTT nRF Cloud
-endif
 if NRF_CLOUD_COAP
 module-str = CoAP nRF Cloud
 endif

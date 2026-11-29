@@ -1,5 +1,6 @@
 #include "service.h"
 #include <errno.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <zephyr/shell/shell.h>
@@ -23,9 +24,20 @@ static int nfc_shell(const struct shell *sh, size_t argc, char **argv)
 		q.expected_uid = uid;
 		if (argc == 3 && !strcmp(argv[1], "init")) {
 			q.action = NFC_INITIALIZE;
-		} else if (argc == 4 && !strcmp(argv[1], "gross") &&
-			   !parse_number(argv[3], &q.gross_g)) {
-			q.action = NFC_GROSS;
+		} else if (argc == 4 && !strcmp(argv[1], "remaining")) {
+			double value;
+			struct nfc_result current;
+			int error;
+			(void)nfc_last(&current, &error);
+			if (parse_number(argv[3], &value) || !isfinite(value) || value < 0 || value > 65535 ||
+			    value != (int)value || error || !current.formatted ||
+			    memcmp(current.uid, uid, sizeof(uid)) || current.full_g < 0) {
+				return -EINVAL;
+			}
+			q.action = NFC_REMAINING;
+			q.remaining_g = (int)value;
+			q.expected_remaining_g = current.remaining_g;
+			q.expected_full_g = current.full_g;
 		} else if (argc == 5 && !strcmp(argv[1], "set")) {
 			static const struct {
 				const char *name;
@@ -105,5 +117,5 @@ static int nfc_shell(const struct shell *sh, size_t argc, char **argv)
 	}
 	return 0;
 }
-SHELL_CMD_ARG_REGISTER(nfc, NULL, "scan | init UID | set UID FIELD VALUE | gross UID WEIGHED_GRAMS",
+SHELL_CMD_ARG_REGISTER(nfc, NULL, "scan | init UID | set UID FIELD VALUE | remaining UID GRAMS",
 		       nfc_shell, 2, 3);

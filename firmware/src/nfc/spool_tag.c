@@ -308,21 +308,17 @@ static int full_weight(struct spool_tag *tag, double *full)
 	return rc ? rc : *full >= 0 ? 0 : -ERANGE;
 }
 
-int spool_set_remaining(struct spool_tag *tag, double gross_g)
+int spool_set_remaining_value(struct spool_tag *tag, double remaining_g)
 {
-	double full, empty;
+	double full;
 	int rc = full_weight(tag, &full);
-	if (!rc) {
-		rc = spool_tag_number(tag->main, SPOOL_EMPTY, &empty);
-	}
 	if (rc) {
 		return rc;
 	}
-	double remaining = gross_g - empty;
-	if (!isfinite(gross_g) || empty < 0 || remaining < 0 || remaining > full) {
+	if (!isfinite(remaining_g) || remaining_g < 0 || remaining_g > full) {
 		return -ERANGE;
 	}
-	return put_number(tag->aux, 0, full - remaining);
+	return put_number(tag->aux, 0, full - remaining_g);
 }
 
 int spool_get_remaining(struct spool_tag *tag, double *result)

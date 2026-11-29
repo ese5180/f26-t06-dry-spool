@@ -5,7 +5,7 @@ enum nfc_action {
 	NFC_SCAN,
 	NFC_INITIALIZE,
 	NFC_EDIT,
-	NFC_GROSS
+	NFC_REMAINING
 };
 struct nfc_edit {
 	enum spool_key key;
@@ -18,7 +18,7 @@ struct nfc_request {
 	const uint8_t *expected_uid;
 	const struct nfc_edit *edits;
 	size_t count;
-	double gross_g;
+	int remaining_g, expected_remaining_g, expected_full_g;
 };
 struct nfc_result {
 	uint8_t uid[7];

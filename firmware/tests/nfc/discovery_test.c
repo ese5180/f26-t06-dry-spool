@@ -3,17 +3,33 @@
 #include <zephyr/ztest.h>
 #include "scale_adapter.h"
 #include "service.h"
+#include "weight_baseline.h"
 
 /* Drive the real worker and its queue with a reader that can acquire a tag
  * between scale observations. No RF timing or power is simulated. */
 static atomic_t reads, writes, tag_present;
+static int tag_remaining = 600, write_error;
+static struct weight_baseline saved;
+uint32_t profile_get(struct profile *p)
+{
+	*p = (struct profile){.channel = {{.span = 100, .reference_g = 100, .tared = 1},
+		{.span = 100, .reference_g = 100, .tared = 1}}};
+	return 1;
+}
+int weight_baseline_load(const uint8_t uid[7], struct weight_baseline *b)
+{
+	ARG_UNUSED(uid);
+	*b = saved;
+	return saved.version ? 0 : -ENOENT;
+}
+int weight_baseline_save(const struct weight_baseline *b) { saved = *b; return 0; }
 
 int nfc_discover(unsigned seen, struct nfc_result *result)
 {
 	ARG_UNUSED(seen);
 	atomic_inc(&reads);
 	*result = (struct nfc_result){.selected = true, .formatted = true,
-				      .full_g = 1000, .empty_g = 200, .remaining_g = 600};
+				      .full_g = 1000, .empty_g = -1, .remaining_g = tag_remaining};
 	return atomic_get(&tag_present) ? 0 : -ENODEV;
 }
 
@@ -28,10 +44,17 @@ void nfc_clear_last(void) {}
 
 int nfc_execute(const struct nfc_request *request, struct nfc_result *result)
 {
-	ARG_UNUSED(request);
-	ARG_UNUSED(result);
 	atomic_inc(&writes);
-	return -EIO;
+	zassert_equal(request->action, NFC_REMAINING);
+	zassert_equal(request->expected_remaining_g, tag_remaining);
+	zassert_equal(request->expected_full_g, 1000);
+	if (write_error) {
+		return write_error;
+	}
+	tag_remaining = request->remaining_g;
+	*result = (struct nfc_result){.selected = true, .formatted = true,
+		.full_g = 1000, .empty_g = -1, .remaining_g = tag_remaining};
+	return 0;
 }
 
 static void stable_weight(int grams)
@@ -44,21 +67,57 @@ static void stable_weight(int grams)
 
 ZTEST(discovery_worker, test_rotating_tag_between_weight_samples)
 {
-	stable_weight(800);
-	int count = atomic_get(&reads);
-	zassert_true(count > 1);
-	k_msleep(100);
-	zassert_true(atomic_get(&reads) > count);
-	atomic_set(&tag_present, 1);
-	k_msleep(100);
-	count = atomic_get(&reads);
-	k_msleep(300);
-	zassert_equal(atomic_get(&reads), count);
-	zassert_equal(nfc_observe_weight(true, 800), 600);
-	stable_weight(0);
-	zassert_equal(atomic_get(&reads), count);
-	stable_weight(800);
-	zassert_equal(atomic_get(&reads), count + 1);
-	zassert_equal(atomic_get(&writes), 0);
+ stable_weight(800);
+ int count = atomic_get(&reads);
+ zassert_true(count > 1);
+ atomic_set(&tag_present, 1);
+ k_msleep(300);
+ zassert_equal(nfc_observe_weight(true, 800), 600);
+ count = atomic_get(&reads);
+ k_msleep(300);
+ zassert_true(atomic_get(&reads) > count); /* Keep checking presence. */
+ zassert_equal(atomic_get(&writes), 0);
+
+ /* Stable changed weight alone must not bypass the five-minute timer. */
+ stable_weight(775);
+ zassert_equal(atomic_get(&writes), 0);
+ atomic_set(&tag_present, 0);
+ k_msleep(300);
+ zassert_true(nfc_observe_weight(true, 775) < 0);
+ k_msleep(100);
+ atomic_set(&tag_present, 1);
+ k_msleep(300); /* Reentry writes between weight samples, without five minutes. */
+ zassert_equal(tag_remaining, 575);
+ zassert_equal(saved.gross_g, 800);
+ zassert_equal(saved.remaining_g, 600);
+ zassert_equal(saved.confirmed_g, 575);
+ zassert_equal(saved.pending_g, -1);
+ int written = atomic_get(&writes);
+ stable_weight(775);
+ zassert_equal(atomic_get(&writes), written);
+
+ /* No write for a 1 g fluctuation on another rotation. */
+ atomic_set(&tag_present, 0);
+ stable_weight(774);
+ atomic_set(&tag_present, 1);
+ k_msleep(300);
+ zassert_equal(atomic_get(&writes), written);
+
+ /* Invalid data cannot be written on return. */
+ atomic_set(&tag_present, 0);
+ k_msleep(300);
+ zassert_true(nfc_observe_weight(false, 750) < 0);
+ k_msleep(100);
+ atomic_set(&tag_present, 1);
+ k_msleep(300);
+ zassert_equal(atomic_get(&writes), written);
+ write_error = -EIO;
+ stable_weight(750);
+ zassert_equal(tag_remaining, 575);
+ write_error = 0;
+ stable_weight(750);
+ zassert_equal(tag_remaining, 550);
+ zassert_equal(saved.gross_g, 800);
+ zassert_equal(saved.remaining_g, 600);
 }
 ZTEST_SUITE(discovery_worker, NULL, NULL, NULL, NULL, NULL);

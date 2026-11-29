@@ -80,6 +80,10 @@ static void update_weight(struct dryspool_sample *sample, struct profile *profil
 		LOG_INF("Scale A: %d counts | B: %d counts | Filament unavailable: settings changed", sample->raw_counts[SCALE_A], sample->raw_counts[SCALE_B]);
 		return;
 	}
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+	LOG_INF("Scale A: %d counts | B: %d counts",
+		sample->raw_counts[SCALE_A], sample->raw_counts[SCALE_B]);
+#else
 	rc = profile_filament_g(profile, sample->raw_counts, &sample->filament_g);
 	if (rc == -ENODATA) {
 		LOG_INF("Scale A: %d counts | B: %d counts | Filament unavailable: calibrate both A and B and set empty spool mass", sample->raw_counts[SCALE_A], sample->raw_counts[SCALE_B]);
@@ -91,6 +95,7 @@ static void update_weight(struct dryspool_sample *sample, struct profile *profil
 			sample->filament_g, sample->filament_g <= profile->low_g ? " (low)" : "",
 			sample->raw_counts[SCALE_A], sample->raw_counts[SCALE_B]);
 	}
+#endif
 }
 
 int main(void)
@@ -122,7 +127,13 @@ int main(void)
 		bool valid=sample.raw_valid && profile_get(&(struct profile){0})==revision &&
 			!profile_filament_g(&profile,sample.raw_counts,&gross);
 		int tagged=nfc_observe_weight(valid,gross);
-		if (tagged>=0) { sample.grams_valid=true; sample.filament_g=tagged; }
+		/* Baseline mode requires confirmed identity and initial remaining;
+		 * never fall back to an unrelated saved empty-spool mass. */
+		sample.grams_valid = tagged >= 0;
+		if (tagged>=0) {
+			sample.filament_g=tagged;
+			LOG_INF("Filament remaining (NFC baseline): %d g", tagged);
+		}
 #endif
 		dryspool_publish_sample(&sample);
 #ifdef CONFIG_SAMPLE_MEMFAULT_FOTA

@@ -428,6 +428,150 @@ The board is now left on the repaired NFC/high-drive image at the user's
 request. Its SHA-256 is recorded in `recovery-image-sha256.txt`.
 Scale calibration is still required for meaningful mass readings.
 
+### NAU7802 failure-stage diagnostics (2026-11-29)
+
+User confirmed NAU7802 is powered at 3.3 V through a TXS0108E I2C path.
+On original DK 1050783542, backed up the complete active 72-byte profile to
+`/tmp/dryspool-i2c/profile-before-nau-debug.hex` before flashing. The
+post-flash `profile-after-nau-debug.hex` compared identical byte for byte.
+Preserved A zero -505884, span 252767/reference 616 g; B zero 373898,
+span 252464/reference 616 g. No tare, zero or calibration command was run.
+
+Added failure-only logging for I2C register read/write/update, conversion
+burst reads, and ADC status polling. Logs identify channel (0=A, 1=B),
+sample (0=discarded conversion, 1–5=accepted conversions), register and
+errno; ADC-ready timeouts also report last status and elapsed time.
+Initialization/recovery is logged. Sampling delays, timeouts, error
+propagation and reset/recovery policy are unchanged. The mux/failure/
+recovery driver test and firmware build passed. This is diagnostic
+instrumentation, not a demonstrated fix of the historical failures.
+
+Original firmware baseline: 60 seconds, 14 valid pairs, no scale or
+environment errors. Instrumented firmware: 180 seconds, 43 valid pairs,
+no scale or environment errors. Three manual NFC discovery attempts over
+36 seconds produced eight valid pairs and no scale errors; no NFC tag was
+detected, so successful tag read/write concurrency was not tested here.
+Logs: `nau-baseline.log`, `nau-diagnostic-runtime.log` and
+`nau-diagnostic-nfc-scans.log` under `/tmp/dryspool-i2c/`.
+The intermittent fault was not reproduced in this run. The board remains
+on the diagnostic NFC firmware; saved calibration and platform zeros are
+unchanged. Do not infer a wiring fix or change calibration from this run.
+
+### NFC remaining mass from a fixed first-weight baseline
+
+The NFC weight-trigger build no longer requires a known empty-spool mass.
+After mounting and three stable valid observations, it reads the tag's
+initial remaining mass and records the current platform-tared total mass.
+Thereafter:
+
+`remaining = initial_tag_remaining + current_total - initial_total`
+
+The initial pair never shifts after a successful update; this avoids
+accumulating sequential deltas. The tag must already have valid remaining
+and full/nominal mass metadata. Blank tags, missing remaining values,
+out-of-range estimates and invalid/stale scale samples do not trigger writes.
+NFC mode suppresses the legacy empty-spool-based telemetry until its own
+baseline is confirmed. Platform tare and A/B calibration are not changed.
+
+Baselines are stored separately at `dryspool/nfc-baseline-v1/<UID>` with a
+snapshot of both channels' zeros and gains. Reboot and remount of the same
+UID restore the fixed pair. Different UIDs use separate records. Changed
+calibration, changed capacity or an externally edited remaining value
+requires a new stable baseline from the tag's current value. A save failure
+prevents tag writes. A pending value is persisted before each tag update,
+so either the old or verified new tag value can be reconciled after power
+loss without applying the delta twice. Partial/corrupt tag data remains an
+error; do not claim arbitrary interrupted tag writes are atomic.
+
+Automatic updates require three stable observations (within 3 g), no older
+than six seconds. While a load is present, the worker keeps polling NFC
+(100 ms between successful checks, 8 ms after no-tag results; RF transaction
+time is additional). A tag returning after lost contact triggers an update
+without waiting five minutes, including between scale samples, when the
+remaining mass changed by at least 3 g. Smaller differences are ignored to
+avoid writing measurement noise on every rotation. A tag held continuously
+in range retains the five-minute / 10 g fallback. Failed write attempts have
+a one-second minimum retry interval. UID and prior remaining/capacity are
+checked again before write; per-page read-back verification is retained.
+Invalid weight resets stability. Lost contact clears the live estimate;
+reacquiring the same UID restores its fixed baseline, not a new zero.
+A short RF window may be enough to detect a tag but not complete and verify
+a write; a successful update is reported only after verification.
+
+For an explicitly authorized initial value without an empty-spool mass,
+scan the tag (or set its full capacity), then use
+`nfc remaining UID GRAMS`. The command uses the last read value/capacity as
+an optimistic concurrency check; a changed tag must be scanned again.
+Normal automatic updates use the same checked remaining-value operation.
+The obsolete `nfc gross` command has been removed; use `nfc remaining` for
+initial tag setup and the fixed-baseline worker for measured updates.
+
+Validation: host `weight_baseline_test.c` covers fixed deltas, bounds, UID
+and calibration matching, and both sides of an interrupted confirmation.
+The QEMU NFC suite passes 13 tests, including no-empty-mass tag encoding,
+the actual worker's discovery/stability/minimum-change behavior, repeated
+updates with a fixed anchor, invalid samples and write failure recovery.
+The worker test uses the production five-minute interval and verifies that
+loss/reentry updates sooner, with no duplicate write while continuously
+present and no write for a 1 g fluctuation.
+
+Bench observation (2026-11-29, UID `04fc92728f6180`, BENCH-TEST):
+616 + 180 + 25 g objects produced a first measured baseline of 826 g
+with simulated initial remaining 500 g. After removing 25 g, repeated live
+estimates were 476 g (occasional 477–478 g readings). The original five-minute
+worker logged `NFC remaining verified: 476 g` at uptime 00:07:31.835;
+a subsequent independent `nfc scan` confirmed remaining 476 g, full 1000 g,
+and empty mass unset. These are simulated contents, not actual filament.
+Rotation/reentry changes pass 13 QEMU tests and were flashed with touched-range
+erase and read verification. After reboot the board logged restoration of
+the original 826 g / 500 g baseline; the 72-byte active profile matched the
+pre-flash read byte for byte. In a physical reentry test the user removed
+the tag, removed the 180 g object, waited and returned the tag with only
+616 g remaining. Contact loss was logged at uptime 00:00:42.662 and
+reacquisition at 00:01:01.318. NAU7802 I2C -5 errors interrupted the stable
+sample sequence; at 00:01:30.521 the worker verified 297 g, and an independent
+scan confirmed 297 g. Thus reentry bypassed five minutes, but this run took
+about 29 seconds after reacquisition due to unstable/failed measurements.
+Continuous fast rotation (short RF dwell) is not yet verified. NAU7802
+errors remain unresolved: observed register 0x00 reads on both channels
+and a register 0x02 update on B failed. Invalid readings were not written.
+Logs: `/tmp/dryspool-i2c/nfc-reentry-boot.log` and
+`/tmp/dryspool-i2c/nfc-reentry-physical.log`.
+
+Manual moving-tag test (2026-11-29; no real spool available): with
+616 + 25 g on the platform and the same BENCH-TEST tag, the user reported
+one continuous approximately two-second pass, followed by three further
+continuous passes. Logs recorded four acquisitions. The first acquisition
+at 00:09:30.810 did not produce a verified update: the stable-weight gate
+was not satisfied and an A-channel I2C -5 followed. At 00:10:18.132 the
+original 826 g / 500 g baseline was restored, and at 00:10:18.559 an automatic
+write was verified at 326 g (about 427 ms after acquisition; this excludes
+initial discovery). No manual scan/write command was sent during these
+passes. Subsequent passes reused the same unchanged load, so this is not
+a four-trial write-success-rate measurement. The approximately 320 g
+nominal expectation differed from the written 326 g: scale fluctuations
+and I2C failures remain a separate unresolved problem. Actual RF dwell,
+rotation RPM and real-spool geometry were not measured. This establishes
+one verified write during a user-reported moving pass, not guaranteed
+updates on every revolution. Log: `/tmp/dryspool-i2c/rotation-pass1.log`.
+Calibration, platform zero and firmware were unchanged during this test.
+
+Cleanup firmware hardware check (2026-11-29, DK 1050783542): programmed
+`build-nfc-high-drive/firmware/zephyr/zephyr.signed.hex` with touched-range
+erase, read verification and system reset. The 72-byte active profile was
+identical before flashing, after boot and after the load-change test;
+A/B gains and platform zeros were preserved. The original 826 g / 500 g
+NFC baseline restored after reboot. With 616 + 25 g present, automatic
+write verification reported 319 g. After removing the tag and 25 g, then
+returning the tag with 616 g present, automatic verification reported
+299 g at uptime 00:01:04.109; independent `nfc scan` confirmed 299 g.
+The remaining delta was 20 g instead of the nominal 25 g. NAU7802 I2C -5
+errors and measurement fluctuation persist; this validates the update path,
+not measurement accuracy or uninterrupted reliability. Logs/backups are
+`/tmp/dryspool-i2c/cleanup-flash-runtime.log`, `cleanup-link-remove25.log`,
+`profile-before-cleanup-flash.hex`, `profile-after-cleanup-flash.hex`,
+and `profile-after-cleanup-link.hex` in the same directory.
+
 ## Verify telemetry and offline operation
 
 Run these tests from the repository root with a C compiler. They check telemetry units and validity, fan switching at both humidity thresholds, and scale calibration with either load-cell polarity.
