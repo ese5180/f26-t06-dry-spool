@@ -261,7 +261,7 @@ Prepare a DK running version **N** and upload—but do not activate—version
    ```
 
 2. Show the recurring DrySpool UART readings and cloud telemetry. Explain that
-   telemetry uses nRF Cloud CoAP/DTLS over Wi-Fi.
+   the default build uses CoAP/DTLS over Wi-Fi; the MQTT demo build uses MQTT/TLS over the same Wi-Fi link. Use the transport selected for the board on stage.
 3. Explain the secure path: the application downloads into external flash;
    MCUboot verifies the ECDSA-P256 signature and hash before booting it.
 4. Before activation, run `mflt get_latest_url` and show `Up to date!`.
