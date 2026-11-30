@@ -22,5 +22,9 @@ int calibration_set_two_references(struct profile *p, unsigned int channel,
  * scale range. */
 int profile_filament_g(const struct profile *p, const int32_t raw[SCALE_CHANNELS], int32_t *grams);
 
+/* Gross mass for mount detection; accepts near-zero negative drift only when
+ * both supports are within +/-30 g and the sum within +/-20 g. Read-only. */
+int profile_mount_g(const struct profile *p, const int32_t raw[SCALE_CHANNELS], int32_t *grams);
+
 /* Update installed-holder zeros without changing either calibrated gain. */
 int calibration_zero(struct profile *p, const int32_t raw[SCALE_CHANNELS]);

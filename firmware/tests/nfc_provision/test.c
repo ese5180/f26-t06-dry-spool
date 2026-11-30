@@ -18,6 +18,8 @@ int weight_baseline_reset_begin(const uint8_t *id)
 int weight_baseline_reset_finish(const uint8_t *id)
 { zassert_mem_equal(id,reset_uid,7);reset_pending=0;return 0; }
 int nfc_radio_init(void) { return 0; }
+static int quiet_error;
+int nfc_radio_quiet(void) { return quiet_error; }
 int ntag215_select(struct ntag215 *tag) { memcpy(tag->uid, uid, 7); return 0; }
 void ntag215_close(void) {}
 int tag_read_image(const struct ntag215 *tag, uint8_t *image)
@@ -108,3 +110,40 @@ ZTEST(provision, test_locked_tag_preserves_old_baseline)
  zassert_equal(nfc_execute(&q,&r),-EACCES);zassert_equal(reset_count,0);zassert_equal(commits,1);
 }
 ZTEST_SUITE(provision,NULL,NULL,reset,NULL,NULL);
+
+static K_THREAD_STACK_DEFINE(quiet_stack, 2048);
+static struct k_thread quiet_thread;
+static int blocked_rc;
+static void competing_scan(void *a, void *b, void *c)
+{
+ ARG_UNUSED(a); ARG_UNUSED(b); ARG_UNUSED(c);
+ struct nfc_result r;
+ blocked_rc = nfc_discover(0, &r);
+}
+ZTEST(provision, test_quiet_window_blocks_reader_without_publishing_loss)
+{
+ struct nfc_result before, after;
+ struct nfc_request q = {.action=NFC_SCAN};
+ (void)nfc_execute(&q, &before);
+ int old_error, error;
+ unsigned gen = nfc_last(&before, &old_error);
+ zassert_ok(nfc_quiet_begin());
+ k_tid_t tid=k_thread_create(&quiet_thread,quiet_stack,K_THREAD_STACK_SIZEOF(quiet_stack),competing_scan,NULL,NULL,NULL,5,0,K_NO_WAIT);
+ zassert_ok(k_thread_join(tid,K_SECONDS(1)));
+ zassert_equal(blocked_rc,-EBUSY);
+ zassert_equal(nfc_last(&after,&error),gen);
+ zassert_equal(error,old_error);
+ nfc_quiet_end();
+ zassert_not_equal(nfc_execute(&q,&after),-EBUSY);
+}
+
+ZTEST(provision, test_rf_off_failure_releases_both_locks)
+{
+ struct nfc_request q={.action=NFC_SCAN}; struct nfc_result r;
+ (void)nfc_execute(&q,&r);
+ quiet_error=-EIO;
+ zassert_equal(nfc_quiet_begin(),-EIO);
+ quiet_error=0;
+ zassert_ok(nfc_quiet_begin()); nfc_quiet_end();
+ zassert_not_equal(nfc_execute(&q,&r),-EBUSY);
+}

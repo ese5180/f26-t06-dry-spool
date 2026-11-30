@@ -47,9 +47,16 @@ void nfc_spi_transfer(const uint8_t *tx, uint8_t *rx, uint16_t count)
 	}
 }
 
+static bool pins_ready;
+
+int nfc_radio_quiet(void)
+{
+ return !pins_ready ? -ENODEV : (rfalFieldOff() ? -EIO : 0);
+}
+
 int nfc_radio_init(void)
 {
-	static bool pins_ready;
+
 	if (!pins_ready) {
 		const struct gpio_dt_spec *pins[] = {&cs, &clk, &mosi, &miso, &irq};
 		for (size_t i = 0; i < ARRAY_SIZE(pins); ++i) {

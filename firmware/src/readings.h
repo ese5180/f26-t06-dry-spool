@@ -21,6 +21,9 @@ struct dryspool_sample {
 	int32_t humidity_mpct;
 	int32_t raw_counts[SCALE_CHANNELS];
 	int32_t filament_g;
+	int32_t last_weight_g;
+	int64_t last_weight_ms; /* uptime of last confirmed reading; history, not current validity */
+	bool last_weight_valid;
 	bool env_valid;
 	bool raw_valid;
 	bool grams_valid;

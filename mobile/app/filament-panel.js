@@ -81,10 +81,12 @@ export default function FilamentPanel({box, profile: spool, onSave, editing, set
     </form> : <>
       <p className="profile-source">{!spool ? 'No profile' : spool.detected ? 'Detected on box' : spool.source === 'tag' ? 'Read from tag' : 'Manual profile'}</p>
       {spool ? <>
-        {spool.productName && <h4 className="spool-name">{spool.productName}</h4>}
+        {spool.productName && spool.productName.toLowerCase() !== spool.material?.toLowerCase() && <h4 className="spool-name">{spool.productName}</h4>}
         <div className="filament-profile"><strong>{spool.material || 'Material unknown'}</strong>
-          <span className="filament-color">{spool.colorHex && <i className="color-swatch" style={{backgroundColor: spool.colorHex}} />}{spool.colorHex || spool.color || 'Color not set'}</span>
+          <span className="filament-color">{spool.colorHex && <i className="color-swatch" style={{backgroundColor: spool.colorHex}} />}{spool.colorHex ? <span className="sr-only">{spool.colorHex}</span> : spool.color || 'Color not set'}</span>
           {spool.brand && <span>{spool.brand}</span>}</div>
+        {spool.nominalG != null && <p className="supporting">Labeled weight · {spool.nominalG} g</p>}
+        <details className="filament-details"><summary>Details &amp; storage guide</summary>
         <SpecSummary profile={spool} />
         {box.nfc?.state === 'ready' && box.nfc.remaining != null &&
           <p className="supporting">Last tag weight · {box.nfc.remaining} g remaining</p>}
@@ -92,8 +94,10 @@ export default function FilamentPanel({box, profile: spool, onSave, editing, set
           <strong>Storage guide: below {guidance.max}% RH</strong>
           <span>{guidance.above === null ? 'Waiting for a fresh humidity reading.' : guidance.above ? 'Above the recommended limit.' : 'Within the recommended limit.'} {guidance.note || ''}</span>
         </div> : <p className="supporting">No verified storage limit for this material yet.</p>}
+        {guidance && <p className="source-note">Storage recommendation, not the fan control threshold. Source: <a href={storageSource} target="_blank" rel="noopener noreferrer">Prusa ↗</a></p>}
+        </details>
       </> : <p className="supporting">Add your filament’s material and color to keep track of this spool.</p>}
-      {guidance && <p className="source-note">Storage guidance from <a href={storageSource} target="_blank" rel="noopener noreferrer">Prusa ↗</a></p>}
+
       {message && spool?.source === 'manual' && <p className="profile-saved" role="status">{message}</p>}
     </>}
   </section>;

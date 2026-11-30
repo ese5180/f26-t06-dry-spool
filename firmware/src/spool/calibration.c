@@ -104,6 +104,28 @@ int profile_filament_g(const struct profile *p, const int32_t raw[SCALE_CHANNELS
 	return 0;
 }
 
+/* Mount detection may accept small negative zero drift only when BOTH supports
+ * are near zero. Never use this exception to calculate filament mass. */
+int profile_mount_g(const struct profile *p, const int32_t raw[SCALE_CHANNELS], int32_t *grams)
+{
+ struct profile gross = *p;
+ gross.empty_g = 0;
+ int rc = profile_filament_g(&gross, raw, grams);
+ if (rc != -ERANGE) return rc;
+ int64_t total = 0;
+ for (unsigned i = 0; i < SCALE_CHANNELS; ++i) {
+  const struct scale_calibration *c = &p->channel[i];
+  if (!c->tared || !c->span || c->reference_g <= 0 || c->reference_g > SCALE_CAPACITY_G)
+   return -ENODATA;
+  int64_t mg = ((int64_t)raw[i] - c->zero) * c->reference_g * 1000 / c->span;
+  if (mg < -30000 || mg > 30000) return -ERANGE;
+  total += mg;
+ }
+ if (total < -20000 || total > 20000) return -ERANGE;
+ *grams = 0; /* Empty candidate, never a live remaining-weight result. */
+ return 0;
+}
+
 int calibration_zero(struct profile *p, const int32_t raw[SCALE_CHANNELS])
 {
 	for (unsigned int i = 0; i < SCALE_CHANNELS; ++i) {

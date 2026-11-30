@@ -1,4 +1,7 @@
 #include "sensors/scale.h"
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+#include "nfc/service.h"
+#endif
 #include <errno.h>
 #include <zephyr/drivers/i2c.h>
 #include <zephyr/kernel.h>
@@ -95,7 +98,7 @@ static int nau_start(void)
 	}
 	/* 3.0 V bridge excitation, gain 128, channel A, default 10 SPS. */
 	if (!rc) {
-		rc = adc_write(CTRL1, (4 << 3) | 7);
+		rc = adc_write(CTRL1, (5 << 3) | 7);
 	}
 	if (!rc) {
 		rc = adc_update(POWER, BIT(7) | BIT(4), BIT(7) | BIT(4));
@@ -182,13 +185,23 @@ int scale_sample_channel(unsigned int channel, int32_t *raw)
 	if (channel >= SCALE_CHANNELS) {
 		return -EINVAL;
 	}
-	k_mutex_lock(&scale_lock, K_FOREVER);
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+ int quiet_rc = nfc_quiet_begin();
+ if (quiet_rc) {
+  LOG_WRN("NFC quiet window unavailable (%d); ADC deferred", quiet_rc);
+  return -EBUSY;
+ }
+#endif
+ k_mutex_lock(&scale_lock, K_FOREVER);
 	int rc = adc_ready ? 0 : nau_start();
 	if (!rc) {
 		rc = nau_average(channel, raw);
 	}
 	adc_ready = (rc == 0);
-	k_mutex_unlock(&scale_lock);
+ k_mutex_unlock(&scale_lock);
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+ nfc_quiet_end();
+#endif
 	return rc;
 }
 
@@ -196,7 +209,14 @@ int scale_sample(int32_t raw[SCALE_CHANNELS], int *failed_channel)
 {
 	int32_t next[SCALE_CHANNELS];
 	*failed_channel = -1;
-	k_mutex_lock(&scale_lock, K_FOREVER);
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+ int quiet_rc = nfc_quiet_begin();
+ if (quiet_rc) {
+  LOG_WRN("NFC quiet window unavailable (%d); ADC deferred", quiet_rc);
+  return -EBUSY;
+ }
+#endif
+ k_mutex_lock(&scale_lock, K_FOREVER);
 	int rc = adc_ready ? 0 : nau_start();
 	for (unsigned int i = 0; !rc && i < SCALE_CHANNELS; ++i) {
 		rc = nau_average(i, &next[i]);
@@ -210,6 +230,9 @@ int scale_sample(int32_t raw[SCALE_CHANNELS], int *failed_channel)
 		}
 	}
 	adc_ready = (rc == 0);
-	k_mutex_unlock(&scale_lock);
+ k_mutex_unlock(&scale_lock);
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+ nfc_quiet_end();
+#endif
 	return rc;
 }

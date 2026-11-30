@@ -669,3 +669,196 @@ Then initialized a separately supplied blank UID `04fdf11a6f6180` through Set up
 Limitation: the 90 s boot capture had 16 valid scale pairs / 3 failures, the 90 s reset capture 19 / 2, and the 60 s initialization capture 11 / 2. BME reads had no failures in these captures. Scale failures included channel A I/O error -5, and the webpage intermittently showed No reading. Tag workflows and stored-data preservation passed; continuous sampling reliability and assembled-system weight accuracy are not signed off by these tests. Evidence is under /tmp/dryspool-push-validation/api4-* and before/after-*-settings.hex; flash dumps may contain sensitive settings and must not be published.
 
 Follow-up local sampling on 2026-11-30: a three-minute capture recorded 34 complete A/B pairs, three failures during A sampling and three during B sampling. All six failures were I2C reads of the NAU7802 status register 0x00 returning -5; BME had 40 successful reads and no failures. Earlier captures also recorded an ADC data-register transfer failure. These are local register-transaction failures, not evidence that a valid reading was lost on the cloud path or that one load cell alone is faulty. The driver samples A before B and skips B when A fails, so failure counts are not independent per-channel reliability measurements. Inspect the shared I2C path, level conversion and supply/ground; the physical root cause is not confirmed. No firmware, calibration, platform-zero or tag configuration was changed during these captures.
+
+
+### RF quiet windows and dated weight history (2026-11-30, local changes)
+
+NAU single-channel and A/B reads now acquire the NFC weight transaction and
+reader mutex before the ADC mutex. An active NFC transaction finishes normally;
+RF is turned off before any ADC work. All ADC return paths release the quiet
+window. Acquisition/RF-off failures defer weighing instead of issuing ADC I/O.
+The worker is blocked at its transaction boundary, so planned pauses do not
+publish tag-loss events or reset the bound baseline. Background retry scheduling
+respects the existing 100 ms interval. Each submitted weight waits (up to 3 s)
+for its own worker acknowledgment and an actual post-sampling tag scan; a changed
+tag cannot reuse the old baseline as a live result. The follow-up below changes
+contact-loss handling to retain an already confirmed identity.
+
+Confirmed weight and its original timestamp are retained separately from live
+validity in RAM and reported to the cloud. The dashboard displays this history
+with an explicit previous-reading label when current weight is invalid/offline;
+it does not mark historical values live or infer a weight before any reading.
+Historical fields are omitted before the first confirmed reading after boot,
+allowing the cloud's previously reported history to remain. No new persistent
+settings format or calibration/tag reset was introduced.
+
+Validation: ADC quiet-window/failure/recovery host test, readings history host
+test, shadow history host test, 13 NFC worker/tag QEMU tests, 9 NFC service QEMU
+tests, and 34 web tests passed; signed firmware and production web builds passed.
+Application-only range erase/read verification was used on DK 1050783542.
+The full persistent 64 KiB at 0xf0000 was byte-identical before flashing,
+after flashing, and after runtime testing (4 DrySpool records, 3 NFC baselines).
+
+Stationary loaded spool, aligned tag, no probes or dangling wires: 300.19 s
+starting 2026-11-30 14:12:52 Asia/Shanghai. BME 68 successes/0 failures; NAU
+67 complete A/B successes/0 failures; NFC 3 contact losses and 3 reacquisitions;
+67 valid remaining readings, 988–990 g. Reader scan counter advanced 42 to 443
+between measured quiet-window starts. Quiet windows lasted 2108–2194 ms;
+median weight interval was 4.393 s. The final window is clipped by the capture
+boundary, not a held debug breakpoint. This is one short trial, not proof of
+hardware root cause or long-term reliability. Real NFC read failures remain.
+Evidence: /tmp/dryspool-push-validation/quiet-firmware-no-probes-300s-20261130-141221.json
+No git push was performed.
+
+
+### Retained spool identity and web humidity settings (2026-11-30, local changes)
+
+A confirmed UID now remains bound across temporary NFC contact loss. Valid ADC
+samples continue to update remaining weight using that UID's saved baseline.
+A different UID immediately suspends the previous live result and must be seen
+twice before switching. A valid observed gross weight at or below 20 g releases
+the binding; mounting still requires stable loaded readings. Invalid ADC samples
+do not imply unloading. Reboot requires identification again. Change spool only
+releases the RAM binding and requires unloading before re-identification; it does
+not erase calibration or saved NFC baselines. NFC writes require current contact
+and the existing expected-UID verification. RF quiet windows remain in use.
+
+The dashboard distinguishes live weight from dated history and exposes Auto-mode
+humidity on/off thresholds, validating 0 <= off < on <= 100. Authenticated device
+commands expire and require firmware acknowledgment; persistence runs in the
+cloud worker, not the MQTT callback, and changes only the two humidity fields.
+Manual fan mode remains independent. Filament details/storage guidance are now
+collapsed by default. Storage advice is separate from the adjustable fan limits.
+
+Validation: 13 NFC worker/tag QEMU tests and 38 web tests passed, along with the
+shadow host test, firmware/web builds and firmware signature verification.
+Firmware was programmed with touched-range erase and read verification. The full
+64 KiB persistence area matched immediately before/after flashing. After runtime,
+the profile and all three baseline identities, origins and calibration fields
+were unchanged; one baseline's normal tag-write synchronization fields changed.
+No zero, recalibration, saved-baseline reset or git push was performed.
+
+A 60.02 s stationary loaded capture beginning 14:31:07 Asia/Shanghai recorded
+13 complete A/B pairs, 13 BME successes and no ADC/BME failures. Two NFC contact
+losses and reacquisitions occurred; the bound identity was retained and remaining
+weight continued publishing (993–994 g). This does not establish that NFC physical
+read failures are fixed. Deliberate tag-away, unloading and different-UID hardware
+checks were deferred at the user's request to keep the setup unchanged; their
+state transitions are covered by automated tests. Evidence: binding-aligned-
+20261130-143107.json and binding-preservation.json under the local validation folder.
+
+### Empty-platform negative-drift follow-up (2026-11-30)
+
+Hardware unloading exposed a gap in the retained-UID change: an empty support
+measured about -13.5 g on A and +4.5 g on B, so the normal -5 g lower range check
+rejected the observation and the UID could not be released. Mount detection now
+has a separate, read-only near-zero exception: each support must be within
++/-30 g and their sum within +/-20 g. It emits only an empty candidate and cannot
+produce live remaining weight. Normal mass validation and stored zeros/gains
+are unchanged. Three consecutive valid empty observations, at least 1 s apart
+and with no gap exceeding 6 s, confirm empty/unbind. Errors break confirmation;
+a brief lift does not unbind. Manual Change spool uses the same confirmation.
+
+The cloud reports platform_empty; the dashboard says Platform empty / no spool
+bound, or identity retained / current weight unavailable as appropriate. A UID
+alone no longer produces an active-weighing message. Historical grams retain
+the original timestamp and are never labeled as live on an empty platform.
+
+Regression validation: calibration tests include the observed negative drift,
+large cancelling signals, loaded negative-support readings, invalid calibration
+and unchanged profile bytes. All 14 NFC QEMU tests and 39 web tests passed; shadow
+host tests include the empty/binding fields. Firmware/web builds and signature
+verification passed. Range-only flash/read verification completed on DK1050783542.
+The entire 64 KiB persistent area was byte-identical before flashing, immediately
+after flashing and after runtime. All four DrySpool records (including three NFC
+baselines) and current 55% off / 60% on limits were retained. No git push.
+
+Empty-platform boot capture at 14:46:03 Asia/Shanghai for 60.07 s: 14 NAU A/B
+successes, 15 BME successes, no failures, no live remaining-weight publications.
+At device uptime 13.999 s the worker confirmed three valid empty observations.
+The production dashboard at 14:47:19 showed Platform empty / no spool bound,
+and last confirmed 982 g explicitly dated 14:40:33. This validates empty startup;
+it does NOT constitute the physical bound-to-unbound transition test, since the
+board rebooted empty. The latter is covered by QEMU and still needs a loaded
+identify/remove hardware sequence. Evidence: unload-* in the local validation
+folder. Sensitive persistence backups must not be published.
+
+Physical bound-to-empty acceptance followed without reboot or UI commands:
+120.04 s capture starting 2026-11-30 14:49:34 Asia/Shanghai. Seven loaded
+observations reported gross 1153 g / remaining 991 g. After removal, the first
+empty candidate arrived at capture +35.166 s; the third at +43.550 s produced
+both Platform empty confirmed and Platform unloaded: UID binding released.
+Thus confirmation took about 8.4 s from the first empty observation. All 28 NAU
+pairs and 27 BME reads succeeded; one NFC contact-loss -5 occurred around the
+physical removal, distinct from ADC errors. No live remaining weight was
+published after the first empty candidate. The dashboard at 14:50:16 showed
+Platform empty / no spool bound and last confirmed 991 g dated 14:50:04.
+Serial closed automatically after capture. Evidence: bound-to-empty-transition-
+20261130-144934.json and bound-to-empty-dashboard.png in the validation folder.
+
+Deliberate tag-away acceptance, without lifting the spool or rebooting:
+120.06 s capture starting 2026-11-30 14:53:42 Asia/Shanghai. The final NFC
+contact-loss event was at +20.381 s, with no reacquisition for the remaining
+99.679 s. The bound UID was retained and 23 new remaining-weight readings
+followed, about every 4.2 s, with no unload/unbind event. A transient 923 g
+reading occurred near the physical transition; subsequent readings settled at
+990–991 g. The transient's mechanical cause was not independently established.
+All 28 NAU A/B pairs and 28 BME reads succeeded; NFC loss codes are not NAU I/O
+failures. Dashboard reports advanced from 14:54:19 (990 g) to 14:54:56 (991 g),
+with Tag out of range / weighing continues, not a historical-weight label.
+This verifies continued sampling/publication during sustained tag absence;
+it does not measure consumption accuracy. Serial released. Evidence:
+deliberate-tag-away-20261130-145342.json and deliberate-tag-away-dashboard.png.
+
+### Full-capacity drift tolerance (2026-11-30)
+
+After a user reset established gross 1153 g / remaining 1000 g / capacity 1000 g,
+a subsequent gross 1155 g calculated 1002 g and previously invalidated live weight.
+The upper bound now clamps calculated remaining values within 10 g above capacity
+to capacity; +11 g and larger remain invalid. Negative remaining and gross/calibration
+validation are unchanged. No baseline, calibration or nominal capacity is modified.
+Regression tests cover +1/+5/+10/+11 g, consumption below capacity, invalid gross,
+invalid baseline, and unchanged stored anchor. Host tests and all 14 NFC QEMU tests
+passed; signed image verified and flashed with application-range erase/read verify.
+Before/after flash and after runtime full 64 KiB persistence snapshots are identical.
+One-minute boot trial at 15:08:55 Asia/Shanghai: 13 NAU pairs, 13 BME successes,
+no sensor failures; after UID confirmation/restoring the existing baseline, 10 live
+remaining samples at 1000 g. Four NFC contact losses recovered without losing weight.
+Web at 15:10:01 showed Filament left 1000 g / weighing active. No git push.
+Evidence: cap10-* in the local validation folder; flash dumps remain private.
+
+### Web-triggered FOTA (2026-11-30)
+
+The dashboard's **Check & install update** button sends an authenticated,
+owned-device `config.fota` command after confirmation. It uses the existing
+Memfault release assignment and signed MCUboot download path; it cannot supply
+an arbitrary firmware URL. Commands expire after 45 seconds and carry a random
+per-boot nonce to prevent replay after reboot. Accepted request IDs are reported
+alongside queued/checking/transferring/restarting/up-to-date/failed status.
+
+A dedicated 4096-byte worker performs the network check. One reservation covers
+web, shell, and periodic FOTA starts through the complete download lifecycle.
+The SDK FOTA implementation is compiled without LTO so its callers cannot bypass
+the link-time wrapper; final ELF disassembly verifies both SDK call paths use it.
+Normal sensing continues during checks; applying an update necessarily reboots.
+
+Validation: 40 web tests and production build passed; host FOTA lifecycle tests
+cover expiration, boot binding, idempotency, concurrent starts, failures and
+completion; shadow tests cover command validation and existing fan/humidity/NFC
+reporting. Signed image verification passed. Firmware build uses 764832 bytes
+of application flash and 392152 bytes of RAM. The first USB programming attempt
+failed with a J-Link/NVMC access error; retry completed successfully. All 65536
+bytes of persistent storage were identical before and after programming.
+
+Live acceptance: the first 60 seconds after boot recorded 14 BME successes,
+13 complete NAU A/B samples, no sensor errors and no NFC contact loss. The web
+command was acknowledged, and a later web request (1652086192) completed with
+`up_to_date`, error 0, matching its desired request ID. Two earlier web checks
+returned SDK error -1; retry succeeded. MQTT ping errors -128/reconnections were
+observed during network checks, so uninterrupted cloud connectivity during FOTA
+is not claimed. Two 35-second capture windows around the successful web check
+contained 15 BME and 15 NAU A/B successes, no sensor errors or NFC contact loss.
+The complete 64KiB persistent area also remained identical after runtime checks.
+The cloud offered no release: actual version-to-version OTA installation and
+rollback were not exercised in this acceptance run. Web production alias:
+https://dryspool-dashboard.vercel.app/ . No git push was performed.

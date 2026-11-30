@@ -33,5 +33,9 @@ int main(void)
   dryspool_publish_fan(request,false,true);
   dryspool_read_latest(&out);
   assert(!out.fan_valid && out.uptime_ms==1800);
+  sensor.grams_valid=false; sensor.filament_g=0;
+  now=2500; dryspool_publish_sample(&sensor); dryspool_read_latest(&out);
+  assert(!out.grams_valid && out.last_weight_valid);
+  assert(out.last_weight_g==476 && out.last_weight_ms==1800);
   return 0;
 }

@@ -9,9 +9,9 @@ export default function TagPanel({box, profile, onRead, editing, busy, setBusy, 
   const [initialG, setInitialG] = useState('1000');
   const [resetDraft, setResetDraft] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
-  const [receiptSample, setReceiptSample] = useState(null);
+  const [managementOpen, setManagementOpen] = useState(false);
   const tag = box.nfc;
-  useEffect(() => { setStatus(''); setInitialG('1000'); setResetDraft(null); setConfirmed(false); setReceiptSample(null); }, [box.serial, tag?.uid]);
+  useEffect(() => { setStatus(''); setInitialG('1000'); setResetDraft(null); setConfirmed(false); setManagementOpen(false); }, [box.serial, tag?.uid]);
   if (!tag) return null;
   const blank = tag.state === 'blank';
   const needsRead = !blank && (tag.state !== 'ready' || !tag.uid);
@@ -22,15 +22,16 @@ export default function TagPanel({box, profile, onRead, editing, busy, setBusy, 
   function resetField(key,value) { setResetDraft(previous => ({...previous,[key]:value})); }
   async function run(op) {
     setBusy(true);
-    setStatus(op === 'read' ? 'Reading tag…' : op === 'replace' ? 'Resetting this spool…' : op === 'provision' ? 'Setting up new spool…' : 'Writing to tag…');
+    setStatus(op === 'change' ? 'Releasing the current spool binding…' : op === 'read' ? 'Reading tag…' : op === 'replace' ? 'Resetting this spool…' : op === 'provision' ? 'Setting up new spool…' : 'Writing to tag…');
     try {
       const {payload} = await api('/api/devices/' + encodeURIComponent(box.serial) + '/nfc',
         {op, uid:tag.uid, wait:true, ...(['provision','replace'].includes(op) ? {initialG:grams} : {}),
           ...(op === 'replace' ? {confirmUid:confirmed ? tag.uid : '',profile:resetDraft} : {})}, AbortSignal.timeout(80000));
-      if (['provision','replace'].includes(op)) setReceiptSample(box.ts);
       if (payload.profile) onRead(payload.profile);
       if (op === 'replace') { setResetDraft(null); setConfirmed(false); }
-      if (op === 'read') {
+      if (op === 'change') {
+        setStatus('Binding released. Remove the spool completely, then place the next spool and align its tag. Saved baselines are kept.');
+      } else if (op === 'read') {
         setStatus(payload.profile ? 'Filament updated from tag.' : payload.state === 'blank'
           ? 'Blank tag. Save the filament details, then set up your new spool.' : 'No filament details on this tag.');
       } else {
@@ -46,10 +47,19 @@ export default function TagPanel({box, profile, onRead, editing, busy, setBusy, 
   }
 
   const hint = editing ? 'Save or cancel your filament edits first.' : !connected ? 'Box offline.'
-    : status || (tag.pending ? 'Waiting for the box…' : needsRead ? 'Place one tag on the reader.'
+    : status || (tag.pending ? 'Waiting for the box…' : box.spoolChanging ? 'Changing spool: remove it completely, then place and identify the next spool.' : needsRead ? (box.spoolBound ? (box.gramsLive ? 'Tag temporarily out of range. Weighing continues for the bound spool.' : 'Spool identity retained. Current weight is unavailable.') : 'Place one tag on the reader.')
     : blank ? 'Blank tag. Save the filament details, then set up your new spool.' : !profile?.colorHex ? 'Save a material and swatch to write.' : '');
-  return <section className="box spool-panel" aria-label="Spool tag">
-    <div className="section-title"><h3>Spool tag</h3></div>
+  return <section className="box spool-panel tag-management" aria-label="Tag management">
+    {hint && <p className="tag-status" role="status">{hint}</p>}
+    {tag.resetPending && <p role="alert">Previous reset was interrupted. Automatic weight updates are paused for this tag. Open Tag management, read it again, then retry Reset this spool.</p>}
+    <details open={managementOpen} onToggle={event => {
+      const open=event.currentTarget.open; setManagementOpen(open);
+      if (!open) {setResetDraft(null);setConfirmed(false);}
+    }}>
+    <summary>Tag management</summary>
+    <div className="tag-management-content">
+    <p className="supporting">Blank tag: place it on the reader and select Read from tag. Save your filament details in Edit filament, then select Set up new spool.</p>
+    <p className="supporting">Reuse a tag for a different spool: select Reset this spool, enter the new details and initial remaining weight, then confirm. To edit the same spool without resetting its weighing baseline, use Edit filament and Write to tag.</p>
     {blank && <div className="new-spool-setup">
       <label htmlFor="initial-filament-grams">New filament net weight (g)</label>
       <input id="initial-filament-grams" type="number" min="1" max="5000" step="1"
@@ -60,8 +70,8 @@ export default function TagPanel({box, profile, onRead, editing, busy, setBusy, 
       {!validInitial && <p role="alert">Enter a whole number from 1 to 5000 g.</p>}
       {!tag.canProvision && <p role="status">Update the box firmware to set up a new spool here.</p>}
     </div>}
-    {resetDraft && <form className="stack filament-editor reset-form" aria-label="Reset current spool" onSubmit={event => {event.preventDefault();run('replace');}}>
-      <h4>Replace current tag information</h4>
+    {resetDraft && <form className="stack filament-editor reset-form" aria-label="Reset current spool" onSubmit={event => {event.preventDefault();if (!disabled && confirmed && tag.canReset && initialG.trim()!=='' && Number.isSafeInteger(grams) && grams>=0 && grams<=5000 && resetDraft.nominalG>=1 && grams<=resetDraft.nominalG) run('replace');}}>
+      <h4>Reset spool — confirmation required</h4>
       <p>Tag UID: <strong>{tag.uid}</strong>. This removes its previous filament information and weighing baseline.
         Calibration, platform zero and other spools are kept.</p>
       <fieldset className="spec-section" disabled={disabled}><legend>Filament identity</legend>
@@ -80,6 +90,8 @@ export default function TagPanel({box, profile, onRead, editing, busy, setBusy, 
       <div className="actions"><button className="primary-action" disabled={disabled || !confirmed || !tag.canReset || initialG.trim()==='' || !Number.isSafeInteger(grams) || grams<0 || grams>5000 || !(resetDraft.nominalG>=1) || grams>resetDraft.nominalG}>Reset and save new details</button>
         <button type="button" className="textbutton" disabled={busy} onClick={()=>{setResetDraft(null);setConfirmed(false);}}>Cancel</button></div>
     </form>}
+    {box.bindingSupported && <button type="button" className="textbutton" disabled={disabled || !!resetDraft}
+      onClick={()=>run('change')}>Change spool</button>}
     <div className="tag-actions">
       <button type="button" className="primary-action tag-read" disabled={disabled || !!resetDraft}
         onClick={() => run('read')}>Read from tag</button>
@@ -91,11 +103,7 @@ export default function TagPanel({box, profile, onRead, editing, busy, setBusy, 
         onClick={()=>{setResetDraft({material:'PLA',productName:'',brand:'',colorHex:'#FF823B',nominalG:1000});setInitialG('1000');setConfirmed(false);setStatus('');}}>Reset this spool</button>
       {!tag.canReset && <p className="supporting">Update the box firmware to reset an existing spool here.</p>}
     </>}
-    {tag.resetPending && <p role="alert">Previous reset was interrupted. Automatic weight updates are paused for this tag. Read it again, then retry Reset this spool.</p>}
-    <p className="tag-status" role="status">{hint}</p>
-    {tag.state === 'ready' && tag.remaining != null && <p className="supporting" role="status">
-      {connected && box.grams != null && (receiptSample == null || box.ts > receiptSample) ? `Live remaining: ${box.grams} g.`
-        : 'Tag weight saved. Waiting for stable, calibrated weighing. Keep the spool on the holder and the tag in range.'}
-    </p>}
+    </div>
+    </details>
   </section>;
 }

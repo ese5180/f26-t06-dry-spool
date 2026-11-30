@@ -78,7 +78,9 @@ static void cloud_event(const struct nrf_cloud_evt *evt)
 			dryspool_shadow_command(s->delta->state.json, true, false);
 			const cJSON *cfg = cJSON_GetObjectItemCaseSensitive(s->delta->state.json, "config");
 			if (cJSON_GetObjectItemCaseSensitive(cfg, "fan") ||
-			    cJSON_GetObjectItemCaseSensitive(cfg, "nfc")) {
+			    cJSON_GetObjectItemCaseSensitive(cfg, "nfc") ||
+                cJSON_GetObjectItemCaseSensitive(cfg, "humidity") ||
+                cJSON_GetObjectItemCaseSensitive(cfg, "fota")) {
 				/* Delta may omit unchanged mode/UID fields. Fetch full desired once. */
 				k_event_post(&events, QUERY);
 			}

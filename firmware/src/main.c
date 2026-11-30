@@ -50,6 +50,10 @@ static void update_weight(struct dryspool_sample *sample, struct profile *profil
 {
 	int failed_channel;
 	int rc = scale_sample(sample->raw_counts, &failed_channel);
+	if (rc == -EBUSY) {
+		LOG_WRN("Scale deferred: NFC quiet window unavailable");
+		return;
+	}
 	if (rc != 0) {
 		LOG_WRN("Scale read failed: %s", failed_channel < 0 ? "ADC initialization" :
 			(failed_channel == SCALE_A ? "channel A" : "channel B"));
@@ -112,9 +116,10 @@ int main(void)
 		/* Evaluate gross mass with the installed platform tare and both
 		 * gains. This local copy does not change the saved spool profile. */
 		int32_t gross=0;
-		profile.empty_g=0;
+
 		bool valid=sample.raw_valid && profile_get(&(struct profile){0})==revision &&
-			!profile_filament_g(&profile,sample.raw_counts,&gross);
+			!profile_mount_g(&profile,sample.raw_counts,&gross);
+		LOG_INF("Platform observation: valid=%d gross=%d g", valid, gross);
 		int tagged=nfc_observe_weight(valid,gross);
 		/* Baseline mode requires confirmed identity and initial remaining;
 		 * never fall back to an unrelated saved empty-spool mass. */

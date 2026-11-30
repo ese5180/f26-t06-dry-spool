@@ -50,5 +50,8 @@ int weight_baseline_remaining(const struct weight_baseline *b, int gross)
 		return -EINVAL;
 	}
 	int remaining = b->remaining_g + gross - b->gross_g;
-	return remaining < 0 || remaining > b->full_g ? -ERANGE : remaining;
+	/* A full spool can drift slightly above its initial mass. Clamp only
+	 * this narrow upper margin; preserve the fixed anchor and lower bound. */
+	if (remaining < 0 || remaining > b->full_g + 10) return -ERANGE;
+	return remaining > b->full_g ? b->full_g : remaining;
 }

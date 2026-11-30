@@ -276,3 +276,18 @@ h3 { font-size: 25px; font-weight: 600; margin: 0 }
 .reset-form > h4, .reset-form > p { margin: 0 }
 .reset-form .reset-confirm { display: flex; align-items: flex-start; gap: 10px; line-height: 1.5 }
 .reset-form .reset-confirm input { flex: 0 0 20px; width: 20px; min-height: 20px; height: 20px; padding: 0; margin: 2px 0 0; accent-color: var(--orange) }
+
+.humidity-control { margin-top: 24px; padding-top: 20px; border-top: 1px solid #ffffff22; }
+.humidity-control h4 { margin: 0 0 14px; }
+.filament-details { margin-top: 16px; border-top: 1px solid #ffffff22; padding-top: 12px; }
+.filament-details summary { cursor: pointer; color: var(--muted, #a9b2ad); font-size: 14px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+.tag-management { align-self: start; }
+.tag-management > .tag-status { margin: 0 0 12px; }
+.tag-management summary { cursor: pointer; color: var(--orange); font-weight: 600; }
+.tag-management summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 5px; }
+.tag-management-content { margin-top: 20px; }
+
+.fota-control { margin-top: 16px; }
+.fota-confirm { margin-top: 12px; padding: 16px; border: 1px solid #ff823b66; border-radius: 12px; max-width: 640px; }

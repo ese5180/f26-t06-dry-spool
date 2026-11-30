@@ -37,3 +37,6 @@ int nfc_parse_uid(const char *s, uint8_t uid[7]);
 /* Last completed operation, also updated by the serial and scale paths. */
 unsigned nfc_last(struct nfc_result *result, int *error);
 void nfc_clear_last(void);
+/* Owns weight transaction then reader until end; no RF operation may overlap ADC. */
+int nfc_quiet_begin(void);
+void nfc_quiet_end(void);

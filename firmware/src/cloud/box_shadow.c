@@ -11,8 +11,11 @@
 #include <zephyr/kernel.h>
 
 #include "telemetry.h"
+#include "spool/profile.h"
+#include "control/fan_worker.h"
 #ifdef CONFIG_DRYSPOOL_NFC
 #include "nfc_shadow.h"
+#include "nfc/scale_adapter.h"
 #endif
 #include "ota/memfault_update.h"
 
@@ -22,6 +25,71 @@ static const char *const modes[] = {"auto", "on", "off"};
 static struct fan_request command;
 static uint32_t expires;
 static K_MUTEX_DEFINE(fan_command_lock);
+static K_MUTEX_DEFINE(humidity_lock);
+struct humidity_command { int off, on, request; uint32_t expires; };
+static struct humidity_command humidity_pending, humidity_ack;
+static int humidity_error;
+
+static void humidity_command_receive(const cJSON *root)
+{
+ const cJSON *cfg=cJSON_GetObjectItemCaseSensitive(root,"config");
+ const cJSON *h=cJSON_GetObjectItemCaseSensitive(cfg,"humidity");
+ const cJSON *off=cJSON_GetObjectItemCaseSensitive(h,"off");
+ const cJSON *on=cJSON_GetObjectItemCaseSensitive(h,"on");
+ const cJSON *id=cJSON_GetObjectItemCaseSensitive(h,"request");
+ const cJSON *until=cJSON_GetObjectItemCaseSensitive(h,"expires");
+ int64_t now;
+ if (!cJSON_IsNumber(off) || !cJSON_IsNumber(on) || !cJSON_IsNumber(id) || !cJSON_IsNumber(until) ||
+     off->valuedouble<0 || on->valuedouble>100 || off->valuedouble>=on->valuedouble ||
+     off->valuedouble!=(int)off->valuedouble || on->valuedouble!=(int)on->valuedouble ||
+     id->valuedouble<1 || id->valuedouble>INT32_MAX || id->valuedouble!=(int)id->valuedouble ||
+     until->valuedouble<1 || until->valuedouble>UINT32_MAX || until->valuedouble!=(uint32_t)until->valuedouble ||
+     date_time_now(&now)) return;
+ int64_t left=(int64_t)until->valuedouble*1000-now;
+ if (left<=0 || left>60000) return;
+ k_mutex_lock(&humidity_lock,K_FOREVER);
+ if (id->valueint!=humidity_ack.request && id->valueint!=humidity_pending.request)
+  humidity_pending=(struct humidity_command){off->valueint,on->valueint,id->valueint,(uint32_t)until->valuedouble};
+ k_mutex_unlock(&humidity_lock);
+}
+
+/* Cloud worker only: never write flash in the MQTT receive callback. */
+static void humidity_apply(void)
+{
+ k_mutex_lock(&humidity_lock,K_FOREVER);
+ struct humidity_command q=humidity_pending;
+ bool todo=q.request && q.request!=humidity_ack.request;
+ k_mutex_unlock(&humidity_lock);
+ if (!todo) return;
+ struct profile p; uint32_t revision=profile_get(&p);
+ int64_t now; int rc=0;
+ if (date_time_now(&now) || now>=(int64_t)q.expires*1000) rc=-ETIMEDOUT;
+ else if (!revision) rc=-EAGAIN;
+ else if (p.rh_off!=q.off || p.rh_on!=q.on) {
+  p.rh_off=q.off; p.rh_on=q.on;
+  rc=profile_save(&p,revision);
+ }
+ if (!rc) fan_control_wake();
+ k_mutex_lock(&humidity_lock,K_FOREVER);
+ humidity_ack=q; humidity_error=rc;
+ k_mutex_unlock(&humidity_lock);
+}
+
+#ifdef CONFIG_SAMPLE_MEMFAULT_FOTA
+static void fota_command_receive(const cJSON *root)
+{
+ const cJSON *f=cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root,"config"),"fota");
+ const cJSON *op=cJSON_GetObjectItemCaseSensitive(f,"op");
+ const cJSON *id=cJSON_GetObjectItemCaseSensitive(f,"request");
+ const cJSON *until=cJSON_GetObjectItemCaseSensitive(f,"expires");
+ const cJSON *boot=cJSON_GetObjectItemCaseSensitive(f,"boot");
+ if (!cJSON_IsString(op) || strcmp(op->valuestring,"install") ||
+     !cJSON_IsNumber(id) || id->valuedouble<1 || id->valuedouble>INT32_MAX || id->valuedouble!=id->valueint ||
+     !cJSON_IsNumber(until) || until->valuedouble<1 || until->valuedouble>UINT32_MAX || until->valuedouble!=(uint32_t)until->valuedouble ||
+     !cJSON_IsNumber(boot) || boot->valuedouble<1 || boot->valuedouble>UINT32_MAX || boot->valuedouble!=(uint32_t)boot->valuedouble) return;
+ (void)memfault_fota_request(id->valueint,(uint32_t)until->valuedouble,(uint32_t)boot->valuedouble);
+}
+#endif
 
 static const cJSON *fan_config(const cJSON *root)
 {
@@ -37,6 +105,10 @@ static bool positive_integer(const cJSON *item, uint32_t max)
 
 void dryspool_shadow_command(const cJSON *root, bool fan_changed, bool nfc_changed)
 {
+ humidity_command_receive(root);
+#ifdef CONFIG_SAMPLE_MEMFAULT_FOTA
+ fota_command_receive(root);
+#endif
 	k_mutex_lock(&fan_command_lock, K_FOREVER);
 	const cJSON *fan = fan_changed ? fan_config(root) : NULL;
 	const cJSON *mode = cJSON_GetObjectItemCaseSensitive(fan, "mode");
@@ -86,7 +158,7 @@ static int receive_command(void)
 	cJSON *root;
 	int rc = get_shadow(true, &root);
 	bool fan_changed = fan_config(root) != NULL;
-	bool changed = fan_changed;
+	bool changed = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root, "config"), "fota") != NULL || fan_changed || cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root, "config"), "humidity") != NULL;
 #ifdef CONFIG_DRYSPOOL_NFC
 	const cJSON *config = cJSON_GetObjectItemCaseSensitive(root, "config");
 	bool nfc_changed = cJSON_GetObjectItemCaseSensitive(config, "nfc") != NULL;
@@ -121,6 +193,7 @@ int dryspool_shadow_sync(void)
 	rc = receive_command();
 	if (rc) { return rc; }
 #endif
+	humidity_apply();
 	int nfc_rc = 0;
 #ifdef CONFIG_DRYSPOOL_NFC
 	nfc_rc = nfc_shadow_report();
@@ -137,25 +210,57 @@ int dryspool_shadow_sync(void)
 	struct fan_request ack_command = command;
 	uint32_t ack_expires = expires;
 	k_mutex_unlock(&fan_command_lock);
-	char ack[120] = "";
+ char ack[400] = "", fan_ack[120] = "", humidity_fields[180] = "";
+ k_mutex_lock(&humidity_lock,K_FOREVER);
+ struct humidity_command h=humidity_ack; int h_error=humidity_error;
+ k_mutex_unlock(&humidity_lock);
+ struct profile humidity_profile; uint32_t humidity_ready=profile_get(&humidity_profile);
+ if (h.request) snprintf(humidity_fields,sizeof(humidity_fields),
+  "\"humidity\":{\"off\":%d,\"on\":%d,\"request\":%d,\"expires\":%u}",h.off,h.on,h.request,h.expires);
 	if (ack_expires && s.fan_valid && s.fan_request.id == ack_command.id &&
 	    s.fan_request.mode == ack_command.mode) {
-		snprintf(ack, sizeof(ack),
-			 ",\"config\":{\"fan\":{\"mode\":\"%s\",\"request\":%d,\"expires\":%u}}",
+		snprintf(fan_ack, sizeof(fan_ack),
+    "\"fan\":{\"mode\":\"%s\",\"request\":%d,\"expires\":%u}",
 			 modes[ack_command.mode], ack_command.id, ack_expires);
 	}
-	char nfc_stamp[48] = "";
+ if (fan_ack[0] || humidity_fields[0]) snprintf(ack,sizeof(ack),",\"config\":{%s%s%s}",
+  fan_ack,fan_ack[0] && humidity_fields[0] ? "," : "",humidity_fields);
+ char humidity_report[160];
+ snprintf(humidity_report,sizeof(humidity_report),
+  "\"humidity_api\":%d,\"rh_off\":%d,\"rh_on\":%d,\"humidity_request\":%d,\"humidity_error\":%d,",
+  humidity_ready ? 1 : 0,humidity_profile.rh_off,humidity_profile.rh_on,h.request,h_error);
+ char fota_report[160]="";
+#ifdef CONFIG_SAMPLE_MEMFAULT_FOTA
+ struct web_fota_status fota; memfault_fota_status(&fota);
+ snprintf(fota_report,sizeof(fota_report),"\"ota_api\":1,\"ota_boot\":%u,\"ota_request\":%d,\"ota_error\":%d,\"ota_expires\":%u,",
+  fota.boot,fota.request,fota.error,fota.expires);
+#endif
+ char nfc_stamp[48] = "";
+ char binding_report[220]="";
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+ struct nfc_binding_status binding; nfc_get_binding_status(&binding);
+ snprintf(binding_report,sizeof(binding_report),
+  "\"binding_api\":1,\"spool_bound\":%s,\"tag_present\":%s,\"spool_changing\":%s,\"platform_empty\":%s,\"bound_uid\":\"%02x%02x%02x%02x%02x%02x%02x\",",
+  binding.bound?"true":"false",binding.present?"true":"false",binding.changing?"true":"false",binding.empty?"true":"false",
+  binding.uid[0],binding.uid[1],binding.uid[2],binding.uid[3],binding.uid[4],binding.uid[5],binding.uid[6]);
+#endif
 #ifdef CONFIG_DRYSPOOL_NFC
 	snprintf(nfc_stamp, sizeof(nfc_stamp), "\"nfc_ms\":%lld,", (long long)ts);
 #endif
-	int n = snprintf(
-		buffer, sizeof(buffer),
-		"{\"dryspool\":{%s\"fan_api\":1,\"sample_ms\":%lld,\"env_valid\":%s,\"temperature_"
+ char history[120] = "";
+ int64_t weight_ts = s.last_weight_ms;
+ if (s.last_weight_valid && !date_time_uptime_to_unix_time_ms(&weight_ts)) {
+  snprintf(history, sizeof(history), "\"last_weight_g\":%d,\"last_weight_ms\":%lld,",
+   s.last_weight_g, (long long)weight_ts);
+ }
+ int n = snprintf(
+  buffer, sizeof(buffer),
+		"{\"dryspool\":{%s%s%s%s%s\"fan_api\":1,\"sample_ms\":%lld,\"env_valid\":%s,\"temperature_"
 		"mc\":%d,"
 		"\"humidity_mpct\":%d,\"grams_valid\":%s,\"filament_g\":%d,\"fan_valid\":%s,"
 		"\"fan_on\":%s,\"mode\":\"%s\",\"request\":%d,\"firmware\":\"%s\",\"ota\":\"%s\"}%"
 		"s}",
-		nfc_stamp, (long long)ts, s.env_valid ? "true" : "false", s.temperature_mc, s.humidity_mpct,
+		nfc_stamp, history, humidity_report, binding_report, fota_report, (long long)ts, s.env_valid ? "true" : "false", s.temperature_mc, s.humidity_mpct,
 		s.grams_valid ? "true" : "false", s.filament_g, s.fan_valid ? "true" : "false",
 		s.fan_on ? "true" : "false", modes[s.fan_request.mode], s.fan_request.id,
 		APP_VERSION_EXTENDED_STRING, memfault_fota_phase(), ack);

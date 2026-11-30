@@ -200,3 +200,13 @@ test('interrupted reset can retry only with matching UID and explicit confirmati
  s.reported.nfc.resetPending=false;
  await assert.rejects(commandTag('box',input,async()=>s,()=>now),{status:409});
 });
+
+test('changing spool does not require a readable tag or issue a reset/write', async()=>{
+ const s=shadow();s.reported.dryspool.binding_api=1;s.reported.nfc.state='absent';s.reported.nfc.uid='';
+ let sent;const read=async(id,patch)=>{if(patch)sent=patch;return s;};
+ const q=await commandTag('box',{op:'change'},read,()=>now);
+ assert.equal(sent.desired.config.nfc.op,'change');assert.equal(sent.desired.config.nfc.request,q.request);
+ assert.equal(sent.desired.config.nfc.uid,undefined);assert.equal(sent.desired.config.nfc.initialG,undefined);
+ delete s.reported.dryspool.binding_api;
+ await assert.rejects(commandTag('box',{op:'change'},read,()=>now),{status:409});
+});

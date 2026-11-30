@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { commandSerial, device, ownedFleet, readShadow } from '../lib/cloud.mjs';
+import { commandSerial, device, ownedFleet, readShadow, setHumidity, startFota } from '../lib/cloud.mjs';
 import { input } from '../lib/http.mjs';
 import { storageGuidance } from '../lib/storage.mjs';
 import { GET } from '../app/api/devices/route.js';
@@ -8,6 +8,8 @@ import { POST } from '../app/api/[slot]/fan/route.js';
 import { GET as detail, PATCH as rename } from '../app/api/devices/[serial]/route.js';
 import { PUT as editFilament } from '../app/api/devices/[serial]/filament/route.js';
 
+import { PUT as humidityRoute } from '../app/api/devices/[serial]/humidity/route.js';
+import {POST as fotaRoute} from '../app/api/devices/[serial]/fota/route.js';
 import { POST as tagCommand } from '../app/api/devices/[serial]/nfc/route.js';
 
 const now = 1800000000000;
@@ -91,6 +93,8 @@ test('device routes scope reads, settings and fan commands to the authenticated 
   assert.equal((await POST(request('/api/id-bob-box/fan','alice','POST',{mode:'auto'}),
     {params:Promise.resolve({slot:'id-bob-box'})})).status,404);
   assert.equal((await tagCommand(request('/api/devices/bob-box/nfc','alice','POST',{op:'scan'}),bob)).status,404);
+  assert.equal((await humidityRoute(request('/api/devices/bob-box/humidity','alice','PUT',{off:30,on:40}),bob)).status,404);
+  assert.equal((await fotaRoute(request('/api/devices/bob-box/fota','alice','POST',{confirm:true}),bob)).status,404);
   assert.equal(shadows.length,before);
   assert.equal((await POST(request('/api/id-alice-box/fan','alice','POST',{mode:'auto'}),
     {params:Promise.resolve({slot:'id-alice-box'})})).status,202);
@@ -140,4 +144,53 @@ test('device reports do not supply filament metadata', () => {
   shadow.reported.dryspool.spool = {material:'PETG',color:'Blue'};
   shadow.reported.dryspool.spool_valid = true;
   assert.equal(device('A',shadow,now).spool,null);
+});
+
+test('invalid weight retains dated history without claiming it is live', () => {
+ const s=sample(); Object.assign(s.reported.dryspool,{grams_valid:false,filament_g:0,last_weight_g:989,last_weight_ms:now-12000});
+ const d=device('A',s,now); assert.equal(d.grams,989); assert.equal(d.gramsLive,false); assert.equal(d.gramsAt,now-12000);
+ delete s.reported.dryspool.last_weight_ms; assert.equal(device('A',s,now).grams,null);
+});
+
+test('humidity settings validate hysteresis and update only their own command', async () => {
+ const s=sample(); Object.assign(s.reported.dryspool,{humidity_api:1,rh_off:30,rh_on:40});
+ const writes=[]; const read=async(id,patch)=>{assert.equal(id,'box-1');if(patch)writes.push(patch);return s;};
+ const q=await setHumidity('box-1',35,45,read,()=>now);
+ assert.deepEqual(Object.keys(writes[0].desired.config),['humidity']);
+ assert.deepEqual(writes[0].desired.config.humidity,{off:35,on:45,request:q.request,expires:q.expires});
+ for (const [off,on] of [[40,40],[50,40],[-1,30],[20,101],[20.5,40],['20',40]])
+  await assert.rejects(setHumidity('box-1',off,on,read,()=>now),{status:400});
+ s.desired=writes[0].desired;
+ await assert.rejects(setHumidity('box-1',20,30,read,()=>now),{status:409});
+ s.reported.dryspool.humidity_request=q.request;
+ await setHumidity('box-1',0,100,read,()=>now);
+ s.reported.dryspool.humidity_api=0;
+ await assert.rejects(setHumidity('box-1',20,30,read,()=>now),{status:409});
+});
+test('bound UID and physical tag presence are reported separately', () => {
+ const s=sample();Object.assign(s.reported.dryspool,{binding_api:1,spool_bound:true,tag_present:false,bound_uid:'04010203040506'});
+ const d=device('A',s,now);assert.equal(d.spoolBound,true);assert.equal(d.tagPresent,false);assert.equal(d.gramsLive,true);assert.equal(d.boundUid,'04010203040506');
+});
+
+test('changing identity cannot expose a previous live sample as current',()=>{
+ const s=sample();Object.assign(s.reported.dryspool,{binding_api:1,spool_bound:false,spool_changing:true,last_weight_g:989,last_weight_ms:now-5000});
+ const d=device('A',s,now);assert.equal(d.gramsLive,false);assert.equal(d.grams,989);assert.equal(d.gramsAt,now-5000);
+});
+
+test('FOTA requires confirmation, capability, fresh device and no active request',async()=>{
+ const s=sample();Object.assign(s.reported.dryspool,{ota_api:1,ota_boot:1234,ota:'idle',ota_request:0});
+ const writes=[];const read=async(id,patch)=>{assert.equal(id,'box');if(patch)writes.push(patch);return s;};
+ await assert.rejects(startFota('box',false,read,()=>now),{status:400});
+ const c=await startFota('box',true,read,()=>now);
+ assert.deepEqual(writes,[{desired:{config:{fota:c}}}]);assert.equal(c.boot,1234);assert.equal(c.op,'install');
+ assert.equal(c.expires,now/1000+45);assert.ok(c.request>0);
+ s.desired=writes[0].desired;
+ await assert.rejects(startFota('box',true,read,()=>now),{status:409});
+ s.reported.dryspool.ota_request=c.request;s.reported.dryspool.ota='transferring';
+ await assert.rejects(startFota('box',true,read,()=>now),{status:409});
+ s.reported.dryspool.ota='up_to_date';assert.equal(device('A',s,now).ota,'up_to_date');
+ await assert.rejects(startFota('box',true,read,()=>now+46000),{status:409});
+ s.reported.dryspool.ota_api=0;
+ await assert.rejects(startFota('box',true,read,()=>now),{status:409});
+ assert.equal(writes.length,1);
 });

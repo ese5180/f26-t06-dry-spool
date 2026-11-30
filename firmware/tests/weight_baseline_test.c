@@ -17,7 +17,22 @@ int main(void)
 	assert(weight_baseline_remaining(&b, 821) == 500); /* No accumulated deltas. */
 	assert(weight_baseline_remaining(&b, 321) == 0);
 	assert(weight_baseline_remaining(&b, 320) == -ERANGE);
-	assert(weight_baseline_remaining(&b, 1322) == -ERANGE);
+	struct weight_baseline unchanged = b;
+	assert(weight_baseline_remaining(&b, 1321) == 1000);
+	assert(weight_baseline_remaining(&b, 1322) == 1000); /* +1 g */
+	assert(weight_baseline_remaining(&b, 1326) == 1000); /* +5 g */
+	assert(weight_baseline_remaining(&b, 1331) == 1000); /* +10 g */
+	assert(weight_baseline_remaining(&b, 1332) == -ERANGE); /* +11 g */
+	assert(weight_baseline_remaining(&b, 5001) == -EINVAL);
+	assert(weight_baseline_remaining(&b, -1) == -EINVAL);
+	assert(!memcmp(&b, &unchanged, sizeof(b)));
+	struct weight_baseline full;
+	assert(!weight_baseline_create(&full, uid, 1153, 1000, 1000, &p));
+	assert(weight_baseline_remaining(&full, 1155) == 1000); /* observed reset case */
+	assert(weight_baseline_remaining(&full, 1158) == 1000);
+	assert(weight_baseline_remaining(&full, 1163) == 1000);
+	assert(weight_baseline_remaining(&full, 1164) == -ERANGE);
+	assert(weight_baseline_remaining(&full, 1152) == 999); /* consumption still updates */
 	assert(weight_baseline_matches(&b, uid, 500, 1000, &p));
 	assert(!weight_baseline_matches(&b, other, 500, 1000, &p));
 	assert(!weight_baseline_matches(&b, uid, 450, 1000, &p));

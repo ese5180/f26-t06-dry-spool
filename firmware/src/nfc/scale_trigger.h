@@ -7,7 +7,8 @@ enum mount_event {
 	MOUNT_REMOVED
 };
 struct mount_state {
-	bool mounted, identified, load_present;
+	bool mounted, identified, load_present, empty;
+ int unload_count;
 	int anchor, count;
 	int64_t last_ms;
 };

@@ -8,10 +8,13 @@ import { subscribeUpdates } from "./live-updates";
 import { Brand, Icon } from "./ui";
 import TagPanel from './tag-panel';
 import FilamentPanel from "./filament-panel";
+import HumidityControl from "./humidity-control";
+import FotaControl from "./fota-control";
+import { weightStatus } from "../lib/weight-status.mjs";
 
 const MODES = { auto: "Auto", on: "On", off: "Off" };
 const OTA_PHASES = {
-  checking: "Checking for updates", transferring: "Downloading firmware", restarting: "Restarting",
+  queued: "Update queued", up_to_date: "Up to date", checking: "Checking for updates", transferring: "Downloading firmware", restarting: "Restarting",
   idle: "Idle", failed: "Update failed",
 };
 const releasesUrl = process.env.NEXT_PUBLIC_NRF_CLOUD_RELEASES_URL;
@@ -102,9 +105,14 @@ function Box({ data, networkError, now, reload, openSettings }) {
       <dl className={"readings" + (!connected ? " stale" : "")}>
         <Metric name="Humidity" icon="humidity" value={data?.humidity} unit="% RH" />
         <Metric name="Temperature" icon="temperature" value={data?.temperature} unit="°C" />
-        <Metric name="Filament left" icon="filament" value={data?.grams} unit="g" />
+        <Metric name={data.gramsLive ? "Filament left" : "Last confirmed weight"} icon="filament" value={data?.grams} unit="g" />
       </dl>
     </div>
+    {!data.gramsLive && Number.isFinite(data.grams) && <p className="stale-note" role="status">
+      Previous reading — awaiting a fresh weight and tag confirmation. This may belong to a previous spool.
+      {data.gramsAt > 0 && <> Recorded {new Date(data.gramsAt).toLocaleString()}.</>}
+    </p>}
+    {data.bindingSupported && <p className="supporting" role="status">{weightStatus(data, connected)}</p>}
     <div className="device-panels">
     <FilamentPanel box={data} profile={profile} onSave={setRecentProfile} editing={editingFilament}
       setEditing={setEditingFilament} tagBusy={tagBusy || data.nfc?.pending} connected={connected} reload={reload} />
@@ -118,12 +126,14 @@ function Box({ data, networkError, now, reload, openSettings }) {
             aria-pressed={data?.mode === mode} onClick={() => control(mode)}>{name}</button>)}
       </div>
       {feedback && <p role="status" className="feedback">{feedback}</p>}
+    <HumidityControl key={data.serial} box={data} connected={connected} now={now} reload={reload} />
     </section>
     </div>
     {(firmware || ota) && <dl className="firmware" aria-label={label + " firmware"}>
       {firmware && <div><dt>Firmware version</dt><dd>{firmware}</dd></div>}
       {ota && <div><dt>Update status</dt><dd>{ota}</dd></div>}
     </dl>}
+    <FotaControl key={data.serial} box={data} connected={connected} now={now} reload={reload}/>
   </article>;
 }
 
@@ -314,7 +324,7 @@ export default function Dashboard({account,signOut,onExpired}) {
           <span className="summary-readings">
             <SummaryMetric name="Humidity" value={box.humidity} unit="% RH" />
             <SummaryMetric name="Temperature" value={box.temperature} unit="°C" />
-            <SummaryMetric name="Filament left" value={box.grams} unit="g" />
+            <SummaryMetric name={box.gramsLive ? "Filament left" : "Last confirmed weight"} value={box.grams} unit="g" />
           </span>
           {guidance?.above && <span className="summary-alert">Above recommended humidity</span>}
           {!live && [box.humidity, box.temperature, box.grams].some(Number.isFinite) && <small>Last recorded</small>}

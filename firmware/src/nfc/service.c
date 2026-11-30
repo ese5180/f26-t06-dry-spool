@@ -3,12 +3,18 @@
 #include "weight_baseline.h"
 #include "tag_memory.h"
 #include <errno.h>
+#include <zephyr/logging/log.h>
+LOG_MODULE_REGISTER(dryspool_nfc_quiet, LOG_LEVEL_INF);
+static unsigned completed_scans;
+static int64_t quiet_started;
 #include <string.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/util.h>
 #include <zephyr/sys/printk.h>
 
 int nfc_radio_init(void);
+int nfc_radio_quiet(void);
+static bool radio_ready;
 K_MUTEX_DEFINE(reader_mutex);
 K_MUTEX_DEFINE(state_mutex);
 static struct nfc_result last_result;
@@ -234,13 +240,40 @@ static int run(const struct nfc_request *req, struct nfc_result *out)
 static int execute_locked(const struct nfc_request *request, struct nfc_result *out)
 {
 	*out = (struct nfc_result){.type = -1, .remaining_g = -1, .full_g = -1, .empty_g = -1};
+	radio_ready = true;
 	int rc = nfc_radio_init();
 	if (!rc) {
+		radio_ready = true;
 		rc = run(request, out);
 		ntag215_close();
 	}
+	if (request->action == NFC_SCAN) completed_scans++;
 	publish(out, rc);
 	return rc;
+}
+
+int nfc_quiet_begin(void)
+{
+ if (nfc_weight_lock_timeout(2000)) return -EBUSY;
+ if (k_mutex_lock(&reader_mutex, K_MSEC(2000))) {
+  nfc_weight_unlock();
+  return -EBUSY;
+ }
+ int rc = radio_ready ? nfc_radio_quiet() : 0;
+ if (rc) {
+  k_mutex_unlock(&reader_mutex);
+  nfc_weight_unlock();
+  return rc;
+ }
+ quiet_started = k_uptime_get();
+ LOG_INF("NFC quiet begin: RF off; completed scans=%u", completed_scans);
+ return 0;
+}
+void nfc_quiet_end(void)
+{
+ LOG_INF("NFC quiet end: duration=%lld ms", (long long)(k_uptime_get()-quiet_started));
+ k_mutex_unlock(&reader_mutex);
+ nfc_weight_unlock();
 }
 
 int nfc_execute(const struct nfc_request *request, struct nfc_result *out)

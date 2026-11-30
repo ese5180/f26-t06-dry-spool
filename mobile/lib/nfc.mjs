@@ -48,14 +48,15 @@ export function displayedFilament(shadow, tag = tagState(shadow)) {
 
 export async function commandTag(serial, input, read, clock = Date.now) {
   const op = input?.op;
-  if (!['scan','init','write','provision','replace'].includes(op)) throw new ApiError(400,'Choose a tag operation.');
+  if (!['scan','init','write','provision','replace','change'].includes(op)) throw new ApiError(400,'Choose a tag operation.');
   const shadow = await read(serial);
   const now = clock(), tag = tagState(shadow,now);
   const age = now - (shadow.reported?.dryspool?.sample_ms || 0);
   if (!tag || age < -5000 || age >= 45000) throw new ApiError(409,'Wait for the NFC-enabled box to come online.');
   if (tag.pending) throw new ApiError(409,'The box is still processing the previous request.');
   const command = {op, request: randomInt(1,0x7fffffff), expires: Math.floor(now/1000)+45};
-  if (op !== 'scan') {
+  if (op === 'change' && shadow.reported?.dryspool?.binding_api !== 1) throw new ApiError(409,'Update the box firmware to change spools here.');
+  if (op !== 'scan' && op !== 'change') {
     if (!tag.uid || tag.uid !== input.uid || (tag.state !== (['init','provision'].includes(op) ? 'blank' : 'ready') && !(op === 'replace' && tag.resetPending)))
       throw new ApiError(409,'Scan the tag again before writing.');
     command.uid = tag.uid;

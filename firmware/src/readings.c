@@ -38,7 +38,16 @@ void dryspool_publish_sample(struct dryspool_sample *sample)
 	sample->uptime_ms = k_uptime_get();
 	k_spinlock_key_t key = k_spin_lock(&sample_lock);
 
-	latest = *sample;
+ if (sample->grams_valid) {
+  sample->last_weight_g = sample->filament_g;
+  sample->last_weight_ms = sample->uptime_ms;
+  sample->last_weight_valid = true;
+ } else {
+  sample->last_weight_g = latest.last_weight_g;
+  sample->last_weight_ms = latest.last_weight_ms;
+  sample->last_weight_valid = latest.last_weight_valid;
+ }
+ latest = *sample;
 	have_sample = true;
 	sample->fan_request = applied_request;
 	sample->fan_valid = applied_valid;

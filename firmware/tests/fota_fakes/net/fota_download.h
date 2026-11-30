@@ -1,0 +1,3 @@
+#pragma once
+enum {FOTA_DOWNLOAD_EVT_PROGRESS,FOTA_DOWNLOAD_EVT_FINISHED,FOTA_DOWNLOAD_EVT_ERROR,FOTA_DOWNLOAD_EVT_CANCELLED};
+struct fota_download_evt {int id,cause;};

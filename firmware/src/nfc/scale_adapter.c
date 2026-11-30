@@ -15,13 +15,33 @@ LOG_MODULE_REGISTER(dryspool_nfc_weight, LOG_LEVEL_INF);
 #define PRESENT_POLL_MS 100
 #define REENTRY_CHANGE_G 3
 
-struct observation { int gross; bool valid; int64_t ms; };
+struct observation { int gross; bool valid; int64_t ms; unsigned seq; };
+K_MUTEX_DEFINE(observation_mutex);
+K_SEM_DEFINE(observation_done, 0, 1);
+static atomic_t completed_seq;
+static unsigned observation_seq;
 K_MSGQ_DEFINE(samples, sizeof(struct observation), 4, 4);
 static struct k_spinlock published_lock;
 static struct weight_baseline published;
 static int64_t published_ms;
 static bool published_valid;
 static unsigned published_generation;
+static struct nfc_binding_status binding_status;
+static atomic_t manual_change;
+void nfc_begin_spool_change(void)
+{
+ nfc_weight_lock();
+ atomic_set(&manual_change, 1);
+ nfc_weight_invalidated();
+ nfc_weight_unlock();
+}
+void nfc_get_binding_status(struct nfc_binding_status *out)
+{
+ k_spinlock_key_t key=k_spin_lock(&published_lock);
+ *out=binding_status;
+ if (published_generation!=nfc_weight_generation()) { out->bound=false; out->changing=true; }
+ k_spin_unlock(&published_lock,key);
+}
 
 static void publish_baseline(const struct weight_baseline *b, int64_t ms)
 {
@@ -37,13 +57,24 @@ static void publish_baseline(const struct weight_baseline *b, int64_t ms)
 
 int nfc_observe_weight(bool valid, int gross_g)
 {
-	struct observation o = {gross_g, valid, k_uptime_get()};
+ k_mutex_lock(&observation_mutex, K_FOREVER);
+ struct observation o = {gross_g, valid, k_uptime_get(), ++observation_seq};
+ k_sem_reset(&observation_done);
 	if (k_msgq_put(&samples, &o, K_NO_WAIT)) {
 		k_msgq_purge(&samples);
 		k_msgq_put(&samples, &o, K_NO_WAIT);
 	}
-	struct profile p;
-	if (!valid || gross_g <= 20 || !profile_get(&p)) {
+ int64_t deadline = k_uptime_get() + 3000;
+ while ((unsigned)atomic_get(&completed_seq) != o.seq) {
+  int64_t left = deadline - k_uptime_get();
+  if (left <= 0 || k_sem_take(&observation_done, K_MSEC(left))) {
+   k_mutex_unlock(&observation_mutex);
+   return -1;
+  }
+ }
+ struct profile p;
+ if (!valid || gross_g <= 20 || !profile_get(&p)) {
+		k_mutex_unlock(&observation_mutex);
 		return -1;
 	}
 	k_spinlock_key_t key = k_spin_lock(&published_lock);
@@ -51,6 +82,7 @@ int nfc_observe_weight(bool valid, int gross_g)
 		!memcmp(p.channel, published.calibration, sizeof(p.channel))
 		? weight_baseline_remaining(&published, gross_g) : -1;
 	k_spin_unlock(&published_lock, key);
+	k_mutex_unlock(&observation_mutex);
 	return result;
 }
 
@@ -62,6 +94,10 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 	struct weight_baseline baseline = {0};
 	bool loaded = false, have_tag = false, bound = false;
 	bool encounter_pending = false;
+ bool contact=false, candidate_pending=false, waiting_unload=false;
+ uint8_t candidate_uid[7]={0};
+ unsigned candidate_count=0;
+ int64_t candidate_ms=0;
 	unsigned seen = 0, reset_generation = 0;
 	int anchor = 0, stable = 0;
 	int64_t next_write = 0, next_bind = 0, last_weight = 0, next_probe = 0;
@@ -75,7 +111,11 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 		if (reset_generation != nfc_weight_generation()) {
 			reset_generation = nfc_weight_generation();
 			reset_after = nfc_weight_reset_ms();
-			have_tag = bound = loaded = false;
+   have_tag = bound = loaded = contact = candidate_pending = false;
+   candidate_count=0;
+   state=(struct mount_state){0};
+   waiting_unload=atomic_get(&manual_change)!=0;
+   atomic_set(&manual_change,0);
 			stable = 0;
 			next_bind = 0;
 			publish_baseline(NULL, 0);
@@ -84,8 +124,14 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 		if (new_weight && incoming.ms <= reset_after) goto cycle_done;
 		enum mount_event event = MOUNT_NONE;
 		if (new_weight) {
-			o = incoming;
-			event = mount_observe(&state, o.valid, o.gross, o.ms);
+   o = incoming;
+   bool was_empty=state.empty;
+   event = mount_observe(&state, o.valid, o.gross, o.ms);
+   if (state.empty && !was_empty) LOG_INF("Platform empty confirmed: three valid observations");
+   if (waiting_unload) {
+    if (state.empty) waiting_unload=false;
+    else { publish_baseline(NULL,0); wait=K_MSEC(PRESENT_POLL_MS); goto cycle_done; }
+   }
 			if (!o.valid || o.gross < 80 || o.gross > 5000 ||
 			    o.ms - last_weight > MAX_AGE_MS) {
 				stable = 0;
@@ -104,7 +150,8 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 		int last_error;
 		unsigned revision = nfc_last(&recent, &last_error);
 		if (event == MOUNT_REMOVED || event == MOUNT_SCAN) {
-			have_tag = bound = false;
+			have_tag = bound = loaded = contact = candidate_pending = false;
+   candidate_count=0;
 			encounter_pending = false;
 			next_probe = 0;
 			publish_baseline(NULL, 0);
@@ -112,6 +159,7 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 			next_bind = 0;
 			next_write = o.ms + WRITE_INTERVAL_MS;
 			if (event == MOUNT_REMOVED) {
+    LOG_INF("Platform unloaded: UID binding released");
 				mounted = (struct nfc_result){0};
 				stable = 0;
 				nfc_clear_last();
@@ -123,43 +171,52 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 			goto cycle_done;
 		}
 		wait = K_MSEC(PRESENT_POLL_MS);
-		bool found = revision != seen && !last_error && recent.selected;
-		if (revision != seen && last_error) {
-			have_tag = bound = state.identified = false;
-			next_bind = 0;
-			publish_baseline(NULL, 0);
-		}
+		bool found = false;
 		seen = revision;
-		if (!found && (mount_should_scan(&state, k_uptime_get()) ||
-		    k_uptime_get() >= next_probe)) {
-			int rc = nfc_discover(seen, &recent);
+		if (!found && (new_weight || k_uptime_get() >= next_probe)) {
+   /* RF reads run only outside the ADC quiet window. Missing RF does not unbind a spool. */
+   const struct nfc_request scan = {.action = NFC_SCAN};
+   int rc = new_weight ? nfc_execute(&scan, &recent) : nfc_discover(seen, &recent);
 			found = rc == 0;
 			next_probe = k_uptime_get() + PRESENT_POLL_MS;
 			if (!found) {
-				if (have_tag && rc != -EBUSY) {
-					LOG_INF("NFC contact lost (%d); waiting for return", rc);
-					have_tag = bound = state.identified = false;
-					next_bind = 0;
-					publish_baseline(NULL, 0);
-				}
+    if (rc != -EBUSY) {
+     if (contact) LOG_INF("NFC contact lost (%d); bound UID retained",rc);
+     contact=false;
+     candidate_count=0; /* Different UID still requires two successful observations. */
+    }
 				wait = rc == -ENODEV ? K_MSEC(8) : K_MSEC(250);
 			}
 		}
-		if (found) {
-			if (!have_tag || memcmp(mounted.uid, recent.uid, 7)) {
-				loaded = false;
-				encounter_pending = true;
-				LOG_INF("NFC contact acquired; stable weight update pending");
-			}
-			if (have_tag && (memcmp(mounted.uid, recent.uid, 7) ||
-			    mounted.remaining_g != recent.remaining_g || mounted.full_g != recent.full_g)) {
-				stable = 0;
-				bound = false;
-				next_write = k_uptime_get() + WRITE_INTERVAL_MS;
-			}
-			mounted = recent;
-			have_tag = state.identified = true;
-		}
+  if (found) {
+   bool different=!have_tag || memcmp(mounted.uid,recent.uid,7);
+   if (different || candidate_pending) {
+    /* Suspend the old baseline immediately; confirm with two separate scans. */
+    candidate_pending=true; bound=false; publish_baseline(NULL,0);
+    if (!candidate_count || memcmp(candidate_uid,recent.uid,7)) {
+     memcpy(candidate_uid,recent.uid,7); candidate_count=1; candidate_ms=k_uptime_get();
+     contact=false; goto cycle_done;
+    }
+    if (k_uptime_get()-candidate_ms<PRESENT_POLL_MS) goto cycle_done;
+    candidate_count++;
+    if (candidate_count<2) goto cycle_done;
+    candidate_pending=false; candidate_count=0; loaded=false; next_bind=0;
+    if (have_tag) stable=0;
+    encounter_pending=true;
+    LOG_INF("NFC UID confirmed; stable weight binding pending");
+   }
+   if (!contact) {
+    LOG_INF("NFC contact acquired; confirmed UID available");
+    encounter_pending=true;
+   }
+   if (have_tag && !different && (mounted.remaining_g!=recent.remaining_g || mounted.full_g!=recent.full_g)) {
+    stable=0; bound=false; loaded=false; next_bind=0;
+    next_write=k_uptime_get()+WRITE_INTERVAL_MS;
+   }
+   mounted=recent;
+   have_tag=state.identified=contact=true;
+  }
+  if (candidate_pending) { publish_baseline(NULL,0); goto cycle_done; }
 		struct profile p;
 		if (!have_tag || !mounted.formatted || mounted.remaining_g < 0 ||
 		    mounted.full_g < mounted.remaining_g || !profile_get(&p)) {
@@ -172,6 +229,7 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 		}
 		if (!bound) {
 			publish_baseline(NULL, 0);
+   if (!contact || !o.valid) goto cycle_done;
 			if (stable < 3 || k_uptime_get() < next_bind) {
 				goto cycle_done;
 			}
@@ -216,7 +274,10 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 			publish_baseline(NULL, 0);
 			goto cycle_done;
 		}
-		publish_baseline(&baseline, o.ms);
+  if (!o.valid) { publish_baseline(NULL,0); goto cycle_done; }
+  publish_baseline(&baseline, o.ms);
+  /* Never attempt a tag write using cached contact or identity alone. */
+  if (!found || !contact) goto cycle_done;
 		bool encounter_update = encounter_pending &&
 			abs(remaining - baseline.confirmed_g) >= REENTRY_CHANGE_G;
 		if (stable >= 3 && !encounter_update) {
@@ -257,12 +318,25 @@ static void scale_nfc_worker(void *a, void *b, void *c)
 		}
 		if (rc) {
 			LOG_WRN("NFC remaining update failed (%d); rediscover before retry", rc);
-			have_tag = bound = state.identified = false;
-			next_bind = 0;
-			publish_baseline(NULL, 0);
+   contact=false;
+   if (rc == -ESTALE) {
+    bound=loaded=false; candidate_pending=true; candidate_count=0; next_bind=0;
+    publish_baseline(NULL,0);
+   }
 		}
 cycle_done:
-		nfc_weight_unlock();
+  {
+   k_spinlock_key_t key=k_spin_lock(&published_lock);
+   binding_status=(struct nfc_binding_status){.bound=have_tag && bound && !candidate_pending && !waiting_unload,
+    .present=contact && state.load_present,.changing=candidate_pending || waiting_unload, .empty=state.empty};
+   if (have_tag) memcpy(binding_status.uid,mounted.uid,7);
+   k_spin_unlock(&published_lock,key);
+  }
+  nfc_weight_unlock();
+  if (new_weight) {
+   atomic_set(&completed_seq, incoming.seq);
+   k_sem_give(&observation_done);
+  }
 	}
 }
 K_THREAD_DEFINE(nfc_scale_thread, 4096, scale_nfc_worker, NULL, NULL, NULL, 8, 0, 0);

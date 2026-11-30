@@ -71,6 +71,24 @@ int main(void)
 	raw[0] = INT32_MAX;
 	raw[1] = INT32_MIN;
 	assert(profile_filament_g(&p, raw, &grams) == -ERANGE);
+ /* Empty-platform exception is separate from normal weight conversion. */
+ struct profile preserved=p;
+ raw[0]=-27; raw[1]=9; /* A=-13.5 g, B=4.5 g: observed failure case. */
+ assert(profile_filament_g(&p,raw,&grams)==-ERANGE);
+ assert(profile_mount_g(&p,raw,&grams)==0 && grams==0);
+ raw[0]=-60; raw[1]=20; /* -30 + 10 = -20 g: accepted boundary. */
+ assert(profile_mount_g(&p,raw,&grams)==0 && grams==0);
+ raw[0]=-61; assert(profile_mount_g(&p,raw,&grams)==-ERANGE);
+ raw[0]=-50; raw[1]=0; assert(profile_mount_g(&p,raw,&grams)==-ERANGE);
+ raw[0]=-400; raw[1]=400; /* Large cancelling signals are not empty. */
+ assert(profile_mount_g(&p,raw,&grams)==-ERANGE);
+ raw[0]=-27; raw[1]=2000; /* Negative support with a loaded platform stays invalid. */
+ assert(profile_mount_g(&p,raw,&grams)==-ERANGE);
+ raw[0]=1000;raw[1]=1000;
+ assert(profile_mount_g(&p,raw,&grams)==0 && grams==1000);
+ assert(memcmp(&p,&preserved,sizeof(p))==0);
+ struct profile missing=p;missing.channel[1].tared=0;
+ assert(profile_mount_g(&missing,raw,&grams)==-ENODATA);
 	struct profile_v1 old = {.zero = 120,
 				 .span = 500,
 				 .reference_g = 100,

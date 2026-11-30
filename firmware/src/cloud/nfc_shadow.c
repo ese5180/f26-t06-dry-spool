@@ -1,4 +1,5 @@
 #include "nfc_shadow.h"
+#include "nfc/scale_adapter.h"
 #include "nfc/service.h"
 #include "nfc/weight_baseline.h"
 #include <date_time.h>
@@ -87,7 +88,10 @@ void nfc_shadow_command(const cJSON *cmd)
 		command_error = -ETIMEDOUT;
 		return;
 	}
-	struct nfc_request q = {.action = NFC_SCAN};
+ if (!strcmp(op,"change")) {
+  nfc_begin_spool_change(); command_error=0; return;
+ }
+ struct nfc_request q = {.action = NFC_SCAN};
 	struct nfc_edit edits[4 + ARRAY_SIZE(specs)];
 	uint8_t rgb[3], uid[7];
 	command_error = 0;

@@ -209,3 +209,26 @@ ZTEST(ntag, test_profile_edits_preserve_measured_weight_and_validate_ranges)
 	zassert_ok(spool_set_number(&tag, SPOOL_NOZZLE_MAX, 210));
 	zassert_equal(spool_validate_temperatures(&tag), -ERANGE);
 }
+
+ZTEST(ntag, test_empty_requires_three_fresh_successes)
+{
+ struct mount_state s={0};
+ mount_observe(&s,true,0,0); mount_observe(&s,true,0,2000);
+ zassert_false(s.empty);
+ mount_observe(&s,false,0,4000); /* I/O failure breaks confirmation. */
+ mount_observe(&s,true,0,6000); mount_observe(&s,true,0,8000);
+ zassert_false(s.empty);
+ mount_observe(&s,true,0,8100); zassert_false(s.empty); /* repeated fast reads */
+ mount_observe(&s,true,0,16000); zassert_false(s.empty); /* stale gap resets */
+ mount_observe(&s,true,0,18000); mount_observe(&s,true,0,20000);
+ zassert_true(s.empty);
+ mount_observe(&s,true,800,22000); zassert_false(s.empty);
+ mount_observe(&s,true,800,24000);
+ zassert_equal(mount_observe(&s,true,800,26000),MOUNT_SCAN);
+ mount_observe(&s,true,0,28000); zassert_true(s.mounted);
+ mount_observe(&s,true,800,30000); /* A brief lift must not unbind. */
+ mount_observe(&s,true,0,32000); mount_observe(&s,true,0,34000);
+ zassert_true(s.mounted);
+ zassert_equal(mount_observe(&s,true,0,36000),MOUNT_REMOVED);
+ zassert_true(s.empty); zassert_false(s.mounted);
+}
