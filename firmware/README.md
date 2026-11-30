@@ -862,3 +862,88 @@ The complete 64KiB persistent area also remained identical after runtime checks.
 The cloud offered no release: actual version-to-version OTA installation and
 rollback were not exercised in this acceptance run. Web production alias:
 https://dryspool-dashboard.vercel.app/ . No git push was performed.
+
+### MQTT session recovery (2026-12-01)
+
+The MQTT worker now detaches the application's `dryspool` subtree from the SDK
+transform response and transfers ownership to its single consumer. It no longer
+serializes into a 4097-byte inbox and parses a second heap-allocated JSON tree
+while the SDK still owns the original response. Replacement, consumption and
+session cleanup release the owned object exactly once. Unrelated SDK pairing
+responses remain ignored; command expiry and fan/humidity/NFC/FOTA validation
+are unchanged.
+
+Malformed/failed desired-state responses and response timeouts no longer close
+a healthy MQTT session. Queries get at most three attempts, separated by five
+seconds; after exhaustion a new command or reconnect can trigger another query.
+Local report failures retry after five seconds without blocking sensor work.
+Explicit transport errors, network loss and stop requests still end the session.
+Every session exit now logs its reason and event bits; failed operations log the
+error and system heap statistics. No JSON contents or credentials are logged.
+
+Host regression tests exercise the actual MQTT worker with simulated SDK events,
+clock and transport failures. Coverage includes JSON ownership with allocations
+disabled during handoff, SDK wrapper destruction, replacement/cleanup, malformed
+responses, transform errors, timeouts, bounded query retry, report backoff,
+telemetry failure, real transport loss, network loss and stop. Run from the repo:
+
+```sh
+SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk \
+  firmware/tests/run-mqtt-worker-test.sh
+```
+
+`NCS_ROOT` and `CC` can be overridden. The test uses AddressSanitizer and
+UndefinedBehaviorSanitizer. MQTT, existing shadow-command and FOTA lifecycle
+host tests passed. The MQTT profile reuses the freed 4096-byte static inbox
+space as extra SDK heap (40144 -> 44240 bytes); the CoAP profile is unchanged.
+Firmware build/signature verification passed: FLASH 766496 / 778090 bytes,
+RAM 392216 / 409600 bytes, 64 bytes above the pre-fix image for command deduplication.
+Actual field disconnections were previously observed shortly after
+Ready with status `USER_REQUEST`; peak heap headroom was small. The original
+silent exit had no reason log, so heap exhaustion remains a suspected trigger,
+not an independently proven historical cause.
+
+An intermediate device run with only ownership/retry changes stayed connected
+but still showed SDK JSON decode errors. A second run with more heap exposed
+254 desired-state responses in a short capture: shadow reports caused repeated
+unacknowledged deltas, each of which requested and reported full desired again.
+The worker now remembers request IDs separately for fan, NFC, humidity and FOTA.
+Identical commands do not request another full state. Partial deltas without an
+ID are fingerprinted without allocation; changed partial contents still trigger
+a query. The cache is reset for every new MQTT session. Command execution still
+uses the existing expiry, ID, boot nonce and validation checks.
+
+The regression suite includes a simulated report/delta feedback loop that must
+produce one initial query rather than loop, independent IDs for different
+command categories, repeated/changed partial deltas, and a new query succeeding
+after retry exhaustion. The original historical silent disconnect cannot be
+attributed to a specific failed allocation retroactively; the feedback loop and
+SDK decode failures were directly observed during this investigation.
+
+Final hardware acceptance (2026-12-01 Asia/Shanghai, DK 1050783542, USB power):
+300-second serial capture contained 68 complete A/B scale samples and 67 BME
+successes, no sensor failures and no error-level messages. MQTT became Ready at
+uptime 41.151 s and remained connected through the last log at 303.890 s
+(262.739 s observed after Ready): zero session exits/disconnect events, ping
+errors, SDK decode errors, report failures or desired-response timeouts. Exactly
+two desired responses were applied: initial synchronization and a new same-mode
+fan command. That command retained auto mode/fan off and received its matching
+request receipt in 580 ms. RH thresholds remained 55/60.
+
+NFC was initially not detected; acquisition occurred at uptime 144.610 s and the
+existing fixed baseline restored at 172.422 s. Final cloud reads were Online,
+1000 g live, spool bound and tag present, with advancing fresh sample timestamps.
+This is a bounded MQTT/command acceptance run, not a claim that prior intermittent
+NFC/I2C hardware issues are eliminated. Cold startup still took about 41 seconds;
+the existing clock synchronization/reconnect timing was not changed.
+
+Each programming pass used touched-range erase, no external-memory erase and
+VERIFY_READ. Final signed HEX SHA256:
+`8a671893b4f9e2bd5d33ec2c8df9c50dbe1bb1508cb4d100ed3eae501770639d`, range
+`0x10000..0xeb2b7` (end exclusive), below the `0xf0000` settings area.
+All 65536 settings bytes matched immediately before/after the final flash and
+again after runtime. During an earlier diagnostic pass, the running firmware
+appended pending/confirmed weight-write tracking records; their fixed anchors
+and A/B calibration were unchanged. No tare, recalibration, reset-spool or manual
+NFC write command was issued. Private backups and filtered runtime evidence are
+local under `/tmp/dryspool-mqtt-fix`; flash backups must never be committed.

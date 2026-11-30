@@ -1,6 +1,7 @@
 /* Opt-in MQTT transport. The SDK socket thread receives subscriptions; only this
  * worker runs application JSON/NFC work. No periodic shadow GET in this mode. */
 #include <errno.h>
+#include <string.h>
 #include <date_time.h>
 #include <memfault/ports/zephyr/periodic_upload.h>
 #include <net/nrf_cloud.h>
@@ -26,11 +27,72 @@ LOG_MODULE_REGISTER(dryspool_mqtt, CONFIG_WIFI_NRF_CLOUD_LOG_LEVEL);
 #define REPORT BIT(4)
 #define QUERY BIT(5)
 #define RECEIVED BIT(6)
+#define QUERY_FAILED BIT(7)
+#define QUERY_RETRY_MS 5000
+#define QUERY_MAX_ATTEMPTS 3
 #define RETRY K_SECONDS(CONFIG_CLOUD_CONNECTION_RETRY_TIMEOUT_SECONDS)
 static K_EVENT_DEFINE(events);
 static K_MUTEX_DEFINE(inbox_lock);
-static char inbox[4097];
+/* Transfer ownership of the decoded subtree: never allocate a second JSON tree. */
+static cJSON *inbox;
 static struct net_mgmt_event_callback l4_cb;
+
+/* Shadow reports can cause the cloud to resend the same unacknowledged delta
+ * (including expired commands). Fetch full desired only for a changed command,
+ * otherwise response -> report -> delta creates an unbounded query loop. */
+static const char *const command_keys[] = {"fan", "nfc", "humidity", "fota"};
+static struct {
+	int request;
+	uint64_t partial_hash;
+	bool have_request, have_partial;
+} command_seen[4];
+
+static uint64_t hash_bytes(uint64_t hash, const void *data, size_t len)
+{
+	const unsigned char *p = data;
+	while (len--) { hash = (hash ^ *p++) * UINT64_C(1099511628211); }
+	return hash;
+}
+static uint64_t command_hash(const cJSON *item, uint64_t hash, unsigned depth)
+{
+	if (!item || depth > 16) { return hash; }
+	int type = item->type & 255;
+	hash = hash_bytes(hash, &type, sizeof(type));
+	if (item->string) { hash = hash_bytes(hash, item->string, strlen(item->string) + 1); }
+	if (cJSON_IsString(item) && item->valuestring) {
+		hash = hash_bytes(hash, item->valuestring, strlen(item->valuestring) + 1);
+	} else if (cJSON_IsNumber(item)) {
+		hash = hash_bytes(hash, &item->valuedouble, sizeof(item->valuedouble));
+	}
+	for (const cJSON *child = item->child; child; child = child->next) {
+		hash = command_hash(child, hash, depth + 1);
+	}
+	return hash;
+}
+static bool desired_query_needed(const cJSON *root, bool full_state)
+{
+	const cJSON *cfg = cJSON_GetObjectItemCaseSensitive(root, "config");
+	bool changed = false;
+	for (unsigned i = 0; i < 4; ++i) {
+		const cJSON *cmd = cJSON_GetObjectItemCaseSensitive(cfg, command_keys[i]);
+		if (!cmd) { continue; }
+		const cJSON *id = cJSON_GetObjectItemCaseSensitive(cmd, "request");
+		if (cJSON_IsNumber(id) && id->valuedouble >= 1 &&
+		    id->valuedouble <= INT32_MAX && id->valuedouble == id->valueint) {
+			changed |= !command_seen[i].have_request || command_seen[i].request != id->valueint;
+			command_seen[i].request = id->valueint;
+			command_seen[i].have_request = true;
+		} else if (!full_state) {
+			/* A partial delta may omit an unchanged request ID. Remember its
+			 * contents too; a different partial delta must still be fetched. */
+			uint64_t hash = command_hash(cmd, UINT64_C(14695981039346656037), 0);
+			changed |= !command_seen[i].have_partial || command_seen[i].partial_hash != hash;
+			command_seen[i].partial_hash = hash;
+			command_seen[i].have_partial = true;
+		}
+	}
+	return changed;
+}
 
 void dryspool_cloud_notify(void) { k_event_post(&events, REPORT); }
 bool await_cloud_ready(k_timeout_t timeout)
@@ -41,6 +103,7 @@ bool await_cloud_ready(k_timeout_t timeout)
 static bool session_ready(void) { return await_cloud_ready(K_NO_WAIT); }
 void disconnect_cloud(void)
 {
+	LOG_INF("MQTT stop requested");
 	k_event_post(&events, STOP | LOST);
 	k_event_clear(&events, READY);
 	(void)nrf_cloud_disconnect();
@@ -52,6 +115,7 @@ static void link_changed(struct net_mgmt_event_callback *cb, uint64_t event,
 		LOG_INF("Network ready for MQTT");
 		k_event_post(&events, LINK);
 	} else if (event == NET_EVENT_L4_DISCONNECTED) {
+		LOG_WRN("Network lost; ending MQTT session");
 		k_event_set_masked(&events, LOST, LINK | READY | LOST);
 	}
 }
@@ -76,88 +140,181 @@ static void cloud_event(const struct nrf_cloud_evt *evt)
 			/* Complete fan deltas can execute even while the worker is doing NFC I/O.
 			 * Partial deltas fall through to the one-shot full-state request below. */
 			dryspool_shadow_command(s->delta->state.json, true, false);
-			const cJSON *cfg = cJSON_GetObjectItemCaseSensitive(s->delta->state.json, "config");
-			if (cJSON_GetObjectItemCaseSensitive(cfg, "fan") ||
-			    cJSON_GetObjectItemCaseSensitive(cfg, "nfc") ||
-                cJSON_GetObjectItemCaseSensitive(cfg, "humidity") ||
-                cJSON_GetObjectItemCaseSensitive(cfg, "fota")) {
-				/* Delta may omit unchanged mode/UID fields. Fetch full desired once. */
+			if (desired_query_needed(s->delta->state.json, false)) {
 				k_event_post(&events, QUERY);
 			}
 		} else if (s->type == NRF_CLOUD_OBJ_SHADOW_TYPE_TF && s->transform) {
-			if (s->transform->is_err) { k_event_post(&events, LOST); break; }
+			if (s->transform->is_err) {
+				LOG_WRN("Desired-state transform error: %d", s->transform->error.code);
+				k_event_post(&events, QUERY_FAILED);
+				break;
+			}
 			/* SDK already detaches the wire-level "tf" wrapper when decoding. */
-			const cJSON *desired = cJSON_GetObjectItemCaseSensitive(
+			cJSON *desired = cJSON_DetachItemFromObjectCaseSensitive(
 				s->transform->result.obj.json, "dryspool");
 			if (!desired) { break; } /* SDK pairing transform is unrelated. */
+			if (!cJSON_IsObject(desired)) {
+				cJSON_Delete(desired);
+				LOG_WRN("Desired-state result is not an object");
+				k_event_post(&events, QUERY_FAILED);
+				break;
+			}
+			(void)desired_query_needed(desired, true);
 			dryspool_shadow_command(desired, true, false);
 			k_mutex_lock(&inbox_lock, K_FOREVER);
-			bool ok = cJSON_PrintPreallocated((cJSON *)desired, inbox, sizeof(inbox), false);
+			cJSON *old = inbox;
+			inbox = desired;
 			k_mutex_unlock(&inbox_lock);
-			k_event_post(&events, ok ? RECEIVED : LOST);
+			cJSON_Delete(old);
+			k_event_post(&events, RECEIVED);
 		}
 		break;
 	}
 	default: break;
 	}
 }
-static int receive_desired(void)
+static cJSON *take_desired(void)
 {
 	k_mutex_lock(&inbox_lock, K_FOREVER);
-	cJSON *root = cJSON_Parse(inbox);
+	cJSON *root = inbox;
+	inbox = NULL;
 	k_mutex_unlock(&inbox_lock);
-	if (!root) { return -EBADMSG; }
-	dryspool_shadow_command(root, false, true);
-	cJSON_Delete(root);
-	return 0;
+	return root;
 }
+
+static void log_failure(const char *operation, int rc)
+{
+	LOG_WRN("%s failed: %d", operation, rc);
+#if defined(CONFIG_SYS_HEAP_RUNTIME_STATS)
+	extern struct k_heap _system_heap;
+	struct sys_memory_stats stats;
+	if (!sys_heap_runtime_stats_get(&_system_heap.heap, &stats)) {
+		LOG_WRN("MQTT heap free=%zu allocated=%zu peak=%zu",
+			stats.free_bytes, stats.allocated_bytes, stats.max_allocated_bytes);
+	}
+#endif
+}
+
+static bool transport_failed(int rc)
+{
+	return rc == -ENOTCONN || rc == -ENETDOWN || rc == -ECONNRESET ||
+	       rc == -EPIPE || rc == -ETIMEDOUT;
+}
+
+/* Retry a failed query without tearing down a healthy transport. After three
+ * attempts wait for a new command/reconnect rather than polling indefinitely. */
+static void query_failed(unsigned *attempts, int64_t *retry_at)
+{
+	if (*attempts < QUERY_MAX_ATTEMPTS) {
+		*retry_at = k_uptime_get() + QUERY_RETRY_MS;
+		k_event_post(&events, QUERY);
+	} else {
+		LOG_WRN("Desired-state retries exhausted; MQTT remains connected");
+		*attempts = 0;
+		*retry_at = 0;
+	}
+}
+
 static void run_session(void)
 {
-	k_event_clear(&events, READY | QUERY | RECEIVED);
+	const char *exit_reason = "transport or network lost";
+	k_event_clear(&events, READY | QUERY | RECEIVED | QUERY_FAILED);
+	cJSON_Delete(take_desired());
+	memset(command_seen, 0, sizeof(command_seen));
 	int rc = nrf_cloud_connect();
-	if (rc) { LOG_WRN("MQTT connect failed: %d", rc); return; }
-	uint32_t start = k_event_wait(&events, READY | LOST, false, K_SECONDS(60));
-	if (!(start & READY) || !session_ready()) { goto done; }
+	if (rc) { log_failure("MQTT connect", rc); return; }
+	uint32_t start = k_event_wait(&events, READY | LOST | STOP, false, K_SECONDS(60));
+	if (!(start & READY) || !session_ready()) {
+		exit_reason = "connection did not become ready";
+		goto done;
+	}
 	memfault_zephyr_port_periodic_upload_enable(true);
-	int64_t next_history = 0, query_deadline = 0;
+	int64_t next_history = 0, query_deadline = 0, query_retry_at = 0, report_retry_at = 0;
+	unsigned query_attempts = 0;
 	while (session_ready()) {
-		uint32_t work = k_event_test(&events, QUERY | RECEIVED | REPORT);
+		uint32_t work = k_event_test(&events, QUERY | RECEIVED | REPORT | QUERY_FAILED);
 		if (work & RECEIVED) {
 			k_event_clear(&events, RECEIVED);
-			query_deadline = 0;
-			if (receive_desired()) { break; }
-			work |= REPORT;
+			cJSON *root = take_desired();
+			if (root) {
+				query_deadline = 0;
+				query_retry_at = 0;
+				query_attempts = 0;
+				dryspool_shadow_command(root, false, true);
+				cJSON_Delete(root);
+				LOG_INF("Desired-state response applied");
+				work |= REPORT;
+			}
 		}
-		if (!query_deadline && (work & QUERY)) {
+		if (work & QUERY_FAILED) {
+			k_event_clear(&events, QUERY_FAILED);
+			if (query_deadline) {
+				query_deadline = 0;
+				query_failed(&query_attempts, &query_retry_at);
+			}
+		}
+		if (!query_deadline && (work & QUERY) && k_uptime_get() >= query_retry_at) {
 			k_event_clear(&events, QUERY);
+			query_attempts++;
 			rc = nrf_cloud_shadow_transform_request("{\"dryspool\": $exists(state.desired) ? state.desired : {}}", 4096);
-			if (rc) { LOG_WRN("Desired-state request failed: %d", rc); break; }
-			query_deadline = k_uptime_get() + 15000;
+			if (rc) {
+				log_failure("Desired-state request", rc);
+				if (transport_failed(rc)) { exit_reason = "query transport failure"; break; }
+				query_failed(&query_attempts, &query_retry_at);
+			} else {
+				query_deadline = k_uptime_get() + 15000;
+			}
 		}
-		if (work & REPORT) {
+		if ((work & REPORT) && k_uptime_get() >= report_retry_at) {
 			k_event_clear(&events, REPORT);
 			rc = dryspool_shadow_sync();
-			if (rc) { LOG_WRN("Shadow report failed: %d", rc); break; }
+			if (rc) {
+				log_failure("Shadow report", rc);
+				if (transport_failed(rc)) { exit_reason = "report transport failure"; break; }
+				report_retry_at = k_uptime_get() + QUERY_RETRY_MS;
+				k_event_post(&events, REPORT);
+			} else {
+				report_retry_at = 0;
+			}
 		}
 		int64_t now = k_uptime_get();
 		if (now >= next_history) {
-			if (dryspool_telemetry_send_latest(session_ready)) { break; }
+			rc = dryspool_telemetry_send_latest(session_ready);
+			if (rc) {
+				log_failure("Telemetry", rc);
+				if (transport_failed(rc)) { exit_reason = "telemetry transport failure"; break; }
+			}
 			next_history = k_uptime_get() + CONFIG_SENSOR_SAMPLE_INTERVAL_SECONDS * 1000;
 		}
 		now = k_uptime_get();
 		if (query_deadline && now >= query_deadline) {
-			LOG_WRN("Desired-state response timed out");
-			break;
+			log_failure("Desired-state response timeout (MQTT retained)", -ETIMEDOUT);
+			query_deadline = 0;
+			query_failed(&query_attempts, &query_retry_at);
 		}
-		int64_t until = query_deadline ? MIN(query_deadline, next_history) : next_history;
-		uint32_t mask = LOST | STOP | RECEIVED | REPORT;
-		if (!query_deadline) { mask |= QUERY; }
+		int64_t until = next_history;
+		uint32_t mask = LOST | STOP | RECEIVED | QUERY_FAILED;
+		if (query_deadline) {
+			until = MIN(until, query_deadline);
+		} else if (query_retry_at > now) {
+			until = MIN(until, query_retry_at);
+		} else {
+			mask |= QUERY;
+		}
+		if (report_retry_at > now) {
+			until = MIN(until, report_retry_at);
+		} else {
+			mask |= REPORT;
+		}
 		k_event_wait(&events, mask, false, K_MSEC(MAX(1, until - now)));
 	}
  done:
+	LOG_WRN("MQTT session ending: %s (events=0x%x)", exit_reason,
+		k_event_test(&events, LINK | READY | LOST | STOP));
 	memfault_zephyr_port_periodic_upload_enable(false);
 	k_event_clear(&events, READY);
 	(void)nrf_cloud_disconnect();
+	cJSON_Delete(take_desired());
 }
 static void worker(void *a, void *b, void *c)
 {
