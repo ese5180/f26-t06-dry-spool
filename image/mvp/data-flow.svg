@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="910" height="586" viewBox="0 0 910 586" role="img" aria-labelledby="title desc">
+<title id="title">How the Dashboard gets a reading</title><desc id="desc">Time runs downward. Each row names a message. A dot marks the sender and the arrow points to its recipient.</desc>
+<rect width="910" height="586" rx="12" fill="#f8faf9"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#607782"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#006958"/></marker><marker id="orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#935019"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="24" y="35" font-size="25" fill="#203843" font-weight="700" text-anchor="start">How the Dashboard gets a reading</text>
+<text x="24" y="62" font-size="16" fill="#405864" font-weight="400" text-anchor="start">Read downward. Each dot is a sender; the arrow points to the recipient.</text>
+<rect x="289" y="78" width="108" height="33" rx="8" fill="#203843" stroke="none"/>
+<text x="343" y="100" font-size="16" fill="white" font-weight="700" text-anchor="middle">DK</text>
+<polyline points="343,113 343,568" fill="none" stroke="#bfd0cd" stroke-width="2" stroke-dasharray="4 5"/>
+<rect x="416" y="78" width="108" height="33" rx="8" fill="#203843" stroke="none"/>
+<text x="470" y="100" font-size="16" fill="white" font-weight="700" text-anchor="middle">nRF Cloud</text>
+<polyline points="470,113 470,568" fill="none" stroke="#bfd0cd" stroke-width="2" stroke-dasharray="4 5"/>
+<rect x="543" y="78" width="108" height="33" rx="8" fill="#203843" stroke="none"/>
+<text x="597" y="100" font-size="16" fill="white" font-weight="700" text-anchor="middle">Vercel</text>
+<polyline points="597,113 597,568" fill="none" stroke="#bfd0cd" stroke-width="2" stroke-dasharray="4 5"/>
+<rect x="670" y="78" width="108" height="33" rx="8" fill="#203843" stroke="none"/>
+<text x="724" y="100" font-size="16" fill="white" font-weight="700" text-anchor="middle">Supabase</text>
+<polyline points="724,113 724,568" fill="none" stroke="#bfd0cd" stroke-width="2" stroke-dasharray="4 5"/>
+<rect x="797" y="78" width="108" height="33" rx="8" fill="#203843" stroke="none"/>
+<text x="851" y="100" font-size="16" fill="white" font-weight="700" text-anchor="middle">Browser</text>
+<polyline points="851,113 851,568" fill="none" stroke="#bfd0cd" stroke-width="2" stroke-dasharray="4 5"/>
+<rect x="12" y="122" width="886" height="27" rx="3" fill="#e5efeb" stroke="none"/>
+<text x="25" y="140" font-size="15" fill="#006958" font-weight="700" text-anchor="start">Telemetry and screen refresh</text>
+<text x="25" y="176" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Report latest state to shadow</text>
+<polyline points="343,171 470,171" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<circle cx="343" cy="171" r="4" fill="#006958"/>
+<text x="25" y="203" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Send valid history channels (60 s)</text>
+<polyline points="343,198 470,198" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<circle cx="343" cy="198" r="4" fill="#006958"/>
+<text x="25" y="230" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Route shadow change to webhook</text>
+<polyline points="470,225 597,225" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<circle cx="470" cy="225" r="4" fill="#006958"/>
+<text x="25" y="257" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Write device-change event</text>
+<polyline points="597,252 724,252" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<circle cx="597" cy="252" r="4" fill="#006958"/>
+<text x="25" y="284" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Notify subscribed owner</text>
+<polyline points="724,279 851,279" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<circle cx="724" cy="279" r="4" fill="#006958"/>
+<text x="25" y="311" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Request current box state</text>
+<polyline points="851,306 597,306" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<circle cx="851" cy="306" r="4" fill="#006958"/>
+<text x="25" y="338" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Read shadow after owner check</text>
+<polyline points="597,333 470,333" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<circle cx="597" cy="333" r="4" fill="#006958"/>
+<text x="25" y="365" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Return reported state</text>
+<polyline points="470,360 597,360" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<circle cx="470" cy="360" r="4" fill="#006958"/>
+<text x="25" y="392" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Return readings and freshness</text>
+<polyline points="597,387 851,387" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<circle cx="597" cy="387" r="4" fill="#006958"/>
+<rect x="12" y="407" width="886" height="27" rx="3" fill="#e5efeb" stroke="none"/>
+<text x="25" y="425" font-size="15" fill="#006958" font-weight="700" text-anchor="start">Fan control and device confirmation</text>
+<text x="25" y="461" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Submit fan mode</text>
+<polyline points="851,456 597,456" fill="none" stroke="#935019" stroke-width="2" marker-end="url(#orange)"/>
+<circle cx="851" cy="456" r="4" fill="#935019"/>
+<text x="25" y="488" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Write desired mode and request ID</text>
+<polyline points="597,483 470,483" fill="none" stroke="#935019" stroke-width="2" marker-end="url(#orange)"/>
+<circle cx="597" cy="483" r="4" fill="#935019"/>
+<text x="25" y="515" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Deliver desired state to box¹</text>
+<polyline points="470,510 343,510" fill="none" stroke="#935019" stroke-width="2" marker-end="url(#orange)"/>
+<circle cx="470" cy="510" r="4" fill="#935019"/>
+<text x="25" y="542" font-size="15" fill="#203843" font-weight="400" text-anchor="start">Report applied mode and ID</text>
+<polyline points="343,537 470,537" fill="none" stroke="#935019" stroke-width="2" marker-end="url(#orange)"/>
+<circle cx="343" cy="537" r="4" fill="#935019"/>
+<text x="24" y="572" font-size="15" fill="#405864" font-weight="400" text-anchor="start">¹ MQTT subscription or a CoAP desired-state check. The acknowledgement triggers the refresh above.</text>
+</g></svg>

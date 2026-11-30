@@ -9,11 +9,13 @@ sampling cadence. Source changes alone do not activate the deployed system.
 
 - CoAP remains the default firmware profile. It still checks desired state on
   its timed compatibility path, but new samples and fan results wake reporting.
-- The opt-in MQTT profile subscribes through Nordic's MQTT library. A delta
-  queues complete fan commands directly from the receive callback. The
-  transport worker requests full desired state once because deltas can omit an
-  unchanged mode or UID; NFC work stays out of the receive callback. No periodic
-  shadow GET runs. Initial connection also fetches desired once.
+- The opt-in MQTT profile subscribes through Nordic's MQTT library. The receive
+  callback can queue a complete fan command. On connection or a changed command,
+  the worker fetches full desired state to recover fields omitted from a delta.
+  It remembers command IDs and the contents of partial deltas so repeated
+  notifications do not trigger another fetch. A failed query gets up to three
+  attempts per cycle, five seconds apart. NFC work runs outside the callback.
+  [MQTT recovery and hardware results](../firmware/README.md#mqtt-session-recovery-2026-12-01)
 - A dedicated fan worker owns GPIO writes. Commands wake it immediately;
   humidity observations wake automatic control. Network/NFC/ADC waits do not
   run in that worker. Expired queued commands are discarded. Command TTL is
@@ -142,8 +144,7 @@ and hosted run.
   producing signed firmware and DFU archives. MQTT application after runtime
   diagnostics and transform decoding fix: 755,440 / 778,090 bytes Flash and
   387,512 / 409,600 bytes RAM. CoAP application: 759,416 bytes Flash and
-  388,104 bytes RAM. Runtime high-water marks and hosted end-to-end behavior
-  are still unverified.
+  388,104 bytes RAM. Runtime stack high-water marks remain unverified. Hosted end-to-end measurements follow below.
 - Production web deployment, realtime environment flags and authenticated
   webhook are configured. The administrator applied the event migration;
   an authenticated invalidation write returned 200. The nRF Cloud Shadow

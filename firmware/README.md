@@ -2,15 +2,15 @@
 
 Event-driven cloud transport and Vercel push setup: [implementation and activation guide](../docs/EVENT_DRIVEN_COMMUNICATION.md). CoAP and browser polling remain the default until the opt-in profiles are enabled.
 
-The nRF7002 DK reads enclosure temperature and humidity from a BME280, estimates remaining filament from two load cells connected to channels A and B of one NAU7802, supporting one spool, and controls the circulation fan. With Wi-Fi, it sends readings to nRF Cloud over CoAP/DTLS and downloads signed firmware updates over HTTPS through Memfault Release Management. Weighing, calibration, fan control, and the serial shell also work offline.
+The nRF7002 DK reads enclosure temperature and humidity from a BME280, estimates remaining filament from two load cells connected to channels A and B of one NAU7802, supporting one spool, and controls the circulation fan. With Wi-Fi, it sends readings to nRF Cloud over CoAP/DTLS (default) or MQTT/TLS (opt-in) and downloads signed firmware updates over HTTPS through Memfault Release Management. Weighing, calibration, fan control, and the serial shell also work offline.
 
 ## Phone dashboard
 
-All boxes run this same image and connect directly to Wi-Fi. The [mobile dashboard](../mobile/README.md) reads each board’s own cloud shadow for temperature, humidity, filament remaining, fan controls and firmware state. Start with one box and add the others as they are provisioned.
+Each fully provisioned MVP box runs a connected build and joins Wi-Fi directly. A board running the standalone BME-only bench image outputs to UART only. The [mobile dashboard](../mobile/README.md) reads each board’s own cloud shadow for temperature, humidity, filament remaining, fan controls and firmware state. Start with one box and add the others as they are provisioned.
 
 ## Firmware layout
 
-The local loop in [main.c](src/main.c) reads the sensors, updates the fan and publishes a sample. Each channel carries its own validity flag, so a scale error leaves humidity control available.
+The local loop in [main.c](src/main.c) reads the sensors and publishes a sample. A [dedicated fan worker](src/control/fan_worker.c) applies the GPIO output when humidity changes or a command arrives. Each channel carries its own validity flag, so a scale error leaves humidity control available.
 
 | Feature | Implementation |
 | --- | --- |
@@ -21,7 +21,7 @@ The local loop in [main.c](src/main.c) reads the sensors, updates the fan and pu
 | Tare, calibration and conversion to net grams | [Calibration](src/spool/calibration.c) |
 | Serial commands and saved spool settings | [Shell commands](src/shell/commands.c) and [persistent profile](src/spool/profile.c) |
 | Wi-Fi link and nRF Cloud session | [Connection and retry loop](src/cloud/cloud.c) |
-| Measurement uploads | [CoAP telemetry sender](src/cloud/telemetry.c) and [latest sensor sample](src/readings.c) |
+| Measurement uploads | [Telemetry sender](src/cloud/telemetry.c), [CoAP/MQTT transport](src/cloud/transport.c) and [latest sensor sample](src/readings.c) |
 | Trial image confirmation after an update | [Local health check and confirmation](src/ota/trial_image.c) |
 | Dashboard fan commands and acknowledgements | [Device shadow](src/cloud/box_shadow.c) |
 | OTA download events and reboot | [Memfault update callback](src/ota/memfault_update.c) and [delayed reboot](src/ota/update_reboot.c) |
@@ -32,7 +32,7 @@ The local loop in [main.c](src/main.c) reads the sensors, updates the fan and pu
 
 Both builds use the board pin routing in [dryspool-peripherals.dtsi](boards/dryspool-peripherals.dtsi) and the shared
 defaults in [prj.conf](prj.conf). The connected sysbuild also loads the
-Wi-Fi and TF-M, CoAP and Memfault, and OTA profiles from [config/](config).
+Wi-Fi, TF-M, the selected cloud transport, Memfault, and OTA settings from [config/](config).
 The deployed MCUboot configuration lives in [sysbuild/mcuboot/](sysbuild/mcuboot).
 The connected image uses the device certificate and hardware-derived ID.
 Memfault release identifiers are `dryspool-wifi-box` (software type) and
@@ -157,7 +157,7 @@ all existing zeros and gains survived the update before fitting.
 
 - Move a fixed reference mass between the left, center and right of the assembled holder. The summed mass should remain consistent even though A/B contributions change. Then check the net weight with a different reference mass from the one used for calibration. Record the error with the spool stationary, rotating, and feeding filament to the printer. Use those observations to choose a margin for the low-filament alert.
 - Exercise both humidity thresholds. Compare the serial fan command, driver input, and physical fan as humidity crosses each threshold, then restore the desired thresholds.
-- Start the DK without Wi-Fi and verify that the current spool ID, calibration, and thresholds still apply. Power off and disconnect one sensor at a time, then boot and check that the other function still works. After fixing the BME280 wiring, reboot so Zephyr initializes the sensor again.
+- Start the DK without Wi-Fi and verify that the current spool ID, calibration, and thresholds still apply. Power off and disconnect one sensor at a time, then boot and check that the other function still works. After restoring the BME280 connection, watch for reinitialization and fresh temperature/humidity samples. Startup failures and sample-fetch I/O errors or timeouts enter the bounded retry path. Verify cold boot separately.
 
 ## Connect to Wi-Fi and nRF Cloud
 
@@ -172,7 +172,7 @@ wifi cred auto_connect
 
 ## Cloud telemetry
 
-After clock sync and cloud connection, the board exchanges its dashboard shadow approximately every 5 seconds. Sensor history uploads run every 60 seconds by default. Reports include valid measurements; raw A/B counts are available before calibration. During an outage the board keeps the latest sample in RAM and resumes with fresh readings after reconnecting.
+After clock sync and cloud connection, new samples and fan results wake shadow reporting. CoAP also checks for desired changes on a timed path. MQTT receives desired deltas through its subscription and requests the full desired state when needed. Sensor history uploads run every 60 seconds by default. Reports include valid measurements; raw A/B counts are available before calibration. During an outage the board keeps the latest sample in RAM and resumes with fresh readings after reconnecting.
 
 | Message appId | Value |
 | --- | --- |
@@ -180,7 +180,7 @@ After clock sync and cloud connection, the board exchanges its dashboard shadow 
 | `DRYSPOOL_HUMIDITY_PCT` | Relative humidity in % RH |
 | `DRYSPOOL_LOAD_CELL_A_COUNTS` | Channel A signed ADC counts, averaged over five conversions |
 | `DRYSPOOL_LOAD_CELL_B_COUNTS` | Channel B signed ADC counts, averaged over five conversions |
-| `DRYSPOOL_FILAMENT_G` | Sum of both calibrated channels, minus empty-spool mass |
+| `DRYSPOOL_FILAMENT_G` | Ordinary weighing uses calibrated gross minus empty-spool mass. In the NFC weight-trigger profile, remaining mass uses the identified spool’s saved baseline plus the change in calibrated gross mass. |
 | `DRYSPOOL_DEHUMIDIFIER_ON` | Fan GPIO command: 1 on, 0 off |
 
 ## Memory budget
@@ -428,8 +428,7 @@ return EALREADY. The wrapper invokes this driver's repeatable init callback
 and clears its stored init error only after complete success. It does not
 change SDK files or mark a failing device ready. Device PM and sensor shell
 are disabled in this build; revisit this integration if the SDK, PM policy,
-or number of sensor consumers changes. This fixes a latched startup error,
-not broken wiring, unstable supply, or every possible runtime sensor fault.
+or number of sensor consumers changes. The current branch also retries initialization after a sample fetch returns EIO or ETIMEDOUT. A persistent bus fault can still leave the reading unavailable.
 
 Host regression tests cover failed initialization, retry throttling, 0x77
 fallback, recovery at 0x76, preserving failed-state visibility during init,
@@ -644,6 +643,20 @@ Use the same DK for the online and offline checks:
 3. With the access point still off, reboot the DK and repeat the scale and fan checks. Restore the access point and compare incoming cloud readings with the current serial output. Restore the original humidity thresholds.
 
 ## Verify a signed firmware update
+
+### Windows Dashboard demo (MQTT, NFC and scale)
+
+1. On the physical test box, record the current version, device ID and cohort. Open the box in Monitor and check for fresh sensor reports and **Check & install update**. Leave both scale channels and the BME connected. The starting image must support web FOTA and already be confirmed.
+2. Set `firmware/VERSION` to a higher, unused demo version. From the repo root run the following with the team's local signing key and Memfault project configuration in place. Choose a fresh short build path. The script verifies the signature, version and debug Build ID before writing the two release files to a versioned folder under `-OutputDir`.
+
+   ```powershell
+   nrfutil toolchain-manager launch --ncs-version v3.4.0 -- powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\firmware\scripts\build_ota_demo.ps1 -BuildDir C:\ncs\tmp\demo-build-022 -OutputDir D:\DrySpool-OTA
+   ```
+
+3. In nRF Cloud create the release for the exact version printed by the script. Upload `zephyr.signed.bin` as the OTA payload and the matching `zephyr.elf` as symbols from that version's output folder. Use the software type and hardware version reported by the test DK. Check its actual cohort membership. Activate the release for the one-box cohort immediately before clicking the button; the existing periodic firmware check can also start an assigned release.
+4. In the box detail view click **Check & install update**, then **Confirm update**. Keep the box powered. Watch for download, reboot and a fresh report of the new version. Wait for the UART image-confirmation message before resetting the board. After another reset, show the new version and a fresh sensor reading. A clean `up_to_date` result demonstrates a working release check; a version change that survives reset demonstrates an installation.
+
+### Serial demonstration
 
 1. Flash version N to the test DK. Run `mflt get_device_info` and record the software version, software type, hardware version, and device ID. Record the current spool ID, calibration, and a set of serial readings.
 2. Increment `firmware/VERSION` for N+1 and repeat the cloud build with the same team signing key. The application version is derived from that file. From the repository root, verify the signed image:

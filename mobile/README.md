@@ -27,15 +27,14 @@ and validates the profile before merging only `desired.config.filament` in the
 box's nRF Cloud shadow. No database migration is needed. Cloud write access is
 required; a rejected save keeps the draft and shows an error. Stored profiles
 contain `material`, `color`, optional `colorHex`/`brand`, server-set `source: manual`,
-`version: 1`, and `updatedMs`. Profiles are entered manually. They describe the current spool assigned
-to that box; update them when replacing a spool. They are not a spool inventory.
+`version: 1`, and `updatedMs`. The editor also supports product name, labeled and empty-spool weights, diameter, and nozzle/bed temperature ranges. In **Monitor**, a successful automatic mount scan can select the tagged spool and update its displayed profile and illustration color. Manual edits are associated with the current UID when available.
 
 Storage guidance is shown for supported materials, with humidity warnings only
 when a fresh reading is available. Custom materials do not receive guessed limits.
 
 ### Physical spool tags
 
-On NFC-enabled boxes, **Read from tag** copies the confirmed tag material, color and brand into the selected box’s Filament profile. A successful read persists across refreshes. A blank tag offers **Set up new spool** on NFC API v3 firmware; older firmware shows an update notice. **Write to tag** copies the saved profile to the scanned UID and verifies the write on the box. Weight is preserved. A color swatch is identified by its hex value. Save or cancel an open edit to enable the tag buttons. See the [reader setup and hardware checks](../docs/ntag215.md).
+On NFC-enabled boxes, **Read from tag** updates the selected box’s Filament profile with the confirmed material, product name, color, brand and available weight and printing specifications. A successful read persists across refreshes. A blank tag offers **Set up new spool** on NFC API v3 or later; older firmware shows an update notice. **Write to tag** applies the saved fields to the scanned UID and verifies the write on the box. Ordinary edits preserve remaining mass. Blank-tag setup and confirmed reset can set an initial remainder. A color swatch is identified by its hex value. Save or cancel an open edit to enable the tag buttons. See the [reader setup and hardware checks](../docs/ntag215.md).
 
 ## Configure a development or staging instance
 
@@ -103,7 +102,7 @@ See [firmware verification](../firmware/README.md#verify-a-signed-firmware-updat
 
 This operation is only for blank tags and requires NFC API v3. It does not expose arbitrary resets of used-spool remaining mass. The server checks ownership, freshness, pending requests, the scanned UID, material/color and integer mass (1–5000 g). Firmware independently checks the physical UID and blank state before writing. Existing tag edits still preserve remaining mass. No calibration, platform zero, fan setting or other UID's baseline is changed. Network timeouts require reading the tag again before retrying; a successful write whose acknowledgement was lost may already have initialized it.
 
-Software validation (2026-11-30): 30 mobile tests, production web build, signed MQTT/NFC firmware build, four QEMU service tests and existing fixed-baseline tests passed. End-to-end blank-tag hardware validation is pending until the assembled board is connected.
+Software validation (2026-11-30): 30 mobile tests, production web build, signed MQTT/NFC firmware build, four QEMU service tests and existing fixed-baseline tests passed. The subsequent API v4 hardware run initialized a blank tag through the production Dashboard and confirmed the result with a separate read.
 
 ### Replace an existing spool (NFC API v4)
 
@@ -113,4 +112,4 @@ Reset replaces the recognized tag's user data and invalidates only that UID's st
 
 A persistent per-UID reset marker blocks automatic weight writes if reset is interrupted. Keep the same tag in range, read again and retry reset with explicit UID confirmation. The firmware can recover a partially written tag only when that UID has its own pending reset marker. It does not blindly erase arbitrary unsupported tags. Multi-page tag writes are not atomic on power loss.
 
-Validation: 33 mobile tests; 7 real-service QEMU cases; 13 NFC/worker regression cases (including resetting a still-mounted UID); host settings test proving selected-UID deletion and byte-identical other baseline/calibration/zero/threshold records. Production web and signed firmware builds pass. Board flashing and physical reset testing deferred at the user's request.
+Validation: 33 mobile tests; 7 real-service QEMU cases; 13 NFC/worker regression cases (including resetting a still-mounted UID); host settings test proving selected-UID deletion and byte-identical other baseline/calibration/zero/threshold records. Production web and signed firmware builds pass. The [API v4 hardware acceptance record](../firmware/README.md#nfc-api-v4-hardware-acceptance-2026-11-30) documents a verified physical reset and blank-tag setup on one DK. It also records intermittent scale errors.
