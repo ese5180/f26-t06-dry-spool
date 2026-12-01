@@ -210,3 +210,63 @@ test('changing spool does not require a readable tag or issue a reset/write', as
  delete s.reported.dryspool.binding_api;
  await assert.rejects(commandTag('box',{op:'change'},read,()=>now),{status:409});
 });
+
+test('clearing a saved tare is explicit, UID-scoped and distinct from zero', async () => {
+  const s=shadow(); Object.assign(s.reported.nfc,{api:5,emptyG:200});
+  const read=async(_,patch)=>{if(patch)Object.assign(s.desired.config,patch.desired.config);return s;};
+  const fields={material:'PETG',colorHex:'#888888',expectedUid:uid};
+  await saveFilament('box',{...fields,emptyG:''},read,()=>now+1);
+  assert.equal(currentFilament(s.desired.config).clearEmpty,true);
+  s.reported.nfc.api=4;
+  await assert.rejects(commandTag('box',{op:'write',uid},read,()=>now),/clearing/);
+  s.reported.nfc.api=5;
+  await commandTag('box',{op:'write',uid},read,()=>now);
+  assert.equal(s.desired.config.nfc.specs.emptyG,-1);
+  s.reported.nfc.request=s.desired.config.nfc.request;
+  await saveFilament('box',{...fields,emptyG:0},read,()=>now+2);
+  await commandTag('box',{op:'write',uid},read,()=>now);
+  assert.equal(s.desired.config.nfc.specs.emptyG,0);
+  assert.equal(currentFilament(s.desired.config).clearEmpty,undefined);
+});
+
+test('save and write pins the saved revision and UID; a verified retry skips duplicate writes',async()=>{
+ const {s,run}=deviceReceipt('ready');
+ Object.assign(s.reported.nfc,{api:6,name:'PETG',brand:'Lab'});
+ Object.assign(s.desired.config.filament,{tagUid:uid,colorHex:'#102030',updatedMs:now});
+ await run({op:'writeSaved',uid,profileVersion:now});
+ assert.equal(s.desired.config.nfc.op,'write');
+ const retry=await run({op:'writeSaved',uid,profileVersion:now,retry:true});
+ assert.equal(retry.verified,true);
+ assert.equal(s.desired.config.nfc.op,'scan');
+ s.reported.nfc.uid='04010203040507';
+ await assert.rejects(run({op:'writeSaved',uid,profileVersion:now,retry:true}),/original tag/);
+ assert.equal(s.desired.config.nfc.op,'scan');
+ s.reported.nfc.uid=uid;
+ await assert.rejects(run({op:'writeSaved',uid,profileVersion:now-1}),/saved profile changed/);
+});
+test('weight sync sends only the UID; the device owns the final weight', async()=>{
+ const s=shadow();
+ const sample=s.reported.dryspool;
+ Object.assign(s.reported.nfc,{api:6}); Object.assign(sample,{sync_ready:true,spool_bound:true,tag_present:true,grams_valid:true,bound_uid:uid});
+ let sent;const read=async(_,patch)=>{if(patch)sent=patch.desired.config.nfc;return s};
+ await commandTag('box',{op:'sync',uid,grams:99999},read,()=>now);
+ assert.deepEqual(Object.keys(sent).sort(),['expires','op','request','uid']);
+ for(const changes of [{sync_ready:false},{platform_empty:true},{bound_uid:'different'},{grams_valid:false}]) {
+   const copy={...sample}; Object.assign(sample,changes);
+   await assert.rejects(commandTag('box',{op:'sync',uid},read,()=>now),{status:409});
+   s.reported.dryspool=Object.assign(sample,copy);delete sample.platform_empty;
+ }
+ s.reported.nfc.api=5;
+ await assert.rejects(commandTag('box',{op:'sync',uid},read,()=>now),{status:409});
+});
+test('manual material belongs only to the current untagged mount',async()=>{
+ const s=shadow(); Object.assign(s.reported.nfc,{api:6,uid:'',state:'absent'});
+ s.reported.dryspool.mount_id=123;
+ const read=async(_,patch)=>{if(patch) Object.assign(s.desired.config,patch.desired.config);return s};
+ const fields={expectedUid:null,expectedMount:123,material:'PETG',color:'Blue'};
+ const p=await saveFilament('box',fields,read,()=>now);
+ assert.equal(p.mountId,123);assert.equal(p.materialType,1);assert.equal(p.tagUid,undefined);
+ assert.equal(s.desired.config.nfc,undefined);
+ s.reported.dryspool.mount_id=124;
+ await assert.rejects(saveFilament('box',fields,read,()=>now),{status:409});
+});

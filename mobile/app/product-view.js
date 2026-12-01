@@ -45,13 +45,15 @@ function paintFilament(image, canvas, hex) {
   canvas.hidden = false;
 }
 
-export default function ProductView({color}) {
+export default function ProductView({color, state}) {
   const image = useRef(null), overlay = useRef(null);
-  useLayoutEffect(() => { paintFilament(image.current, overlay.current, color); }, [color]);
+  const showFilament = state === 'loaded' || state === 'identified';
+  const src = {identified:'/dryspool-carbon.png', loaded:'/dryspool-carbon.png', empty:'/dryspool-empty.png', pending:'/dryspool-identifying.png'}[state];
+  useLayoutEffect(() => { if (showFilament) paintFilament(image.current, overlay.current, color); }, [color,showFilament,state]);
   return <div className="product-view" aria-hidden="true"><div className="product-render">
-    <Image ref={image} src="/dryspool-carbon.png" width={1268} height={1240}
+    <Image key={src} ref={image} src={src} width={1268} height={1240}
       sizes="(max-width: 900px) 200px, 370px" alt="" loading="eager" fetchPriority="high"
-      onLoad={event => paintFilament(event.currentTarget, overlay.current, color)} />
-    <canvas ref={overlay} hidden />
+      onLoad={event => { if (showFilament) paintFilament(event.currentTarget, overlay.current, color); }} />
+    {showFilament && <canvas ref={overlay} hidden />}
   </div></div>;
 }

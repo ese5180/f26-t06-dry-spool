@@ -30,7 +30,7 @@ function profileSpecs(value) {
 
 // nRF Cloud merges object patches. Clear absent optional fields from the previous profile.
 export function shadowProfile(profile) {
-  const patch = {tagUid:null, productName:null, ...profile};
+  const patch = {tagUid:null, productName:null, clearEmpty:null, mountId:null, materialType:null, ...profile};
   for (const key of Object.keys(specifications)) patch[key] = profile[key] ?? null;
   return patch;
 }
@@ -63,13 +63,13 @@ function profileFields(value, manual) {
   }
   if (manual && !color && !colorHex) throw new ApiError(400, 'Enter a color name or choose a swatch.');
   return {material, color: color || colorHex.toUpperCase(), colorHex: colorHex.toUpperCase(), brand,
-    ...(productName ? {productName} : {}), ...profileSpecs(value)};
+    ...(productName ? {productName} : {}), ...profileSpecs(value), ...(manual && value.clearEmpty === true && (value.emptyG == null || value.emptyG === '') ? {clearEmpty:true} : {})};
 }
 
 export function savedFilament(value) {
   if (!['manual','tag'].includes(value?.source) || value.version !== 1 || !Number.isSafeInteger(value.updatedMs) || value.updatedMs <= 0) return null;
   try {
-    return {...profileFields(value, value.source === 'manual'), ...(/^[a-f0-9]{14}$/.test(value.tagUid) ? {tagUid:value.tagUid} : {}), source: value.source, version: 1, updatedMs: value.updatedMs};
+    return {...profileFields(value, value.source === 'manual'), ...(Number.isSafeInteger(value.mountId) && value.mountId>0 ? {mountId:value.mountId} : {}), ...(/^[a-f0-9]{14}$/.test(value.tagUid) ? {tagUid:value.tagUid} : {}), source: value.source, version: 1, updatedMs: value.updatedMs};
   } catch {
     return null;
   }

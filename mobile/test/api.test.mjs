@@ -194,3 +194,15 @@ test('FOTA requires confirmation, capability, fresh device and no active request
  await assert.rejects(startFota('box',true,read,()=>now),{status:409});
  assert.equal(writes.length,1);
 });
+
+test('only a capability-v2 box accepts explicit threshold source changes',async()=>{
+ const s=sample();Object.assign(s.reported.dryspool,{humidity_api:2,rh_source:'material',rh_on:20,rh_off:15,custom_on:45,custom_off:35});
+ let sent;const read=async(_,patch)=>{if(patch)sent=patch.desired.config.humidity;return s};
+ assert.equal(device('A',s,now).customOn,45);
+ await assert.rejects(setHumidity('A',35,45,read,()=>now),{status:400});
+ for(const custom of [true,false]){
+  await setHumidity('A',35,45,read,()=>now,custom);assert.equal(sent.custom,custom);
+ }
+ s.reported.dryspool.humidity_api=1;
+ await assert.rejects(setHumidity('A',35,45,read,()=>now,false),{status:409});
+});

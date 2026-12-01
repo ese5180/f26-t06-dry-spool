@@ -16,11 +16,7 @@ controls continue to follow the selected device's reported state.
 ### Edit filament material and color
 
 Select a real box in **Monitor**, then choose **Filament → Edit filament**.
-Choose a material (or enter a custom material), enter its color name, optionally
-pick a color swatch and brand, and choose **Save filament**. The profile is
-saved per box, survives page reloads, and remains visible while the box is offline.
-Saving does not change scale calibration,
-fan thresholds, printer settings, or measured sensor values.
+With a readable tag, **Save & write to tag** saves the profile to the box's cloud record, then asks the box to write and verify the same physical UID. Without a readable tag, **Save profile** saves the edit online. A missed device confirmation leaves the saved profile available and offers **Retry write**. Retry checks the tag contents first.
 
 The authenticated `PUT /api/devices/:serial/filament` endpoint checks ownership
 and validates the profile before merging only `desired.config.filament` in the
@@ -34,7 +30,7 @@ when a fresh reading is available. Custom materials do not receive guessed limit
 
 ### Physical spool tags
 
-On NFC-enabled boxes, **Read from tag** updates the selected box’s Filament profile with the confirmed material, product name, color, brand and available weight and printing specifications. A successful read persists across refreshes. A blank tag offers **Set up new spool** on NFC API v3 or later; older firmware shows an update notice. **Write to tag** applies the saved fields to the scanned UID and verifies the write on the box. Ordinary edits preserve remaining mass. Blank-tag setup and confirmed reset can set an initial remainder. A color swatch is identified by its hex value. Save or cancel an open edit to enable the tag buttons. See the [reader setup and hardware checks](../docs/ntag215.md).
+On boxes with automatic spool identification, mounting a tagged spool updates the selected box’s Filament profile with the confirmed material, product name, color, brand and available weight and printing specifications. A successful read persists across refreshes. For a blank tag on NFC API v3 or newer, edit the filament and enter the labeled net weight of the new spool. Ordinary edits preserve its remaining weight. Boxes without automatic identification retain **Read from tag**. Open **Reuse this tag** to overwrite a recognized tag for a different spool. The box automatically reconciles remaining mass after a tare change when the tag is reachable and weight is stable. Estimated print time uses live net mass and a visible, editable example consumption rate (15 g/h). Use the slicer's grams divided by print hours for a job-specific estimate. In Auto, the box follows the mounted material. **Use custom thresholds** explicitly enables saved manual limits. See the [reader setup and hardware checks](../docs/ntag215.md).
 
 ## Configure a development or staging instance
 
@@ -94,22 +90,27 @@ See [firmware verification](../firmware/README.md#verify-a-signed-firmware-updat
 
 ### Set up a new, unused spool without UART
 
-1. Save the material and color swatch in **Edit filament**.
-2. Place the spool on the calibrated holder with its blank tag in range; choose **Read from tag**.
-3. Enter **New filament net weight (g)** (for example `1000`, excluding the spool) and choose **Set up new spool**.
+1. Place the new spool on the calibrated holder with its blank tag in range. Wait for automatic detection. On boxes without automatic identification, choose **Read from tag**.
+2. In **Edit filament**, select the material and a color swatch.
+3. Enter **Labeled filament weight** (for example 1000 g, excluding the spool) and choose **Save & write to tag**.
 4. Wait for the verified tag receipt. The command writes metadata, nominal capacity and initial remaining mass together. Keep the spool still: the existing weight worker automatically saves its UID-specific baseline after three stable calibrated observations.
 5. The tag confirmation is not a baseline confirmation. **Live remaining** appears only when valid weight telemetry arrives; otherwise the page asks the user to wait for stable calibrated weighing.
 
-This operation is only for blank tags and requires NFC API v3. It does not expose arbitrary resets of used-spool remaining mass. The server checks ownership, freshness, pending requests, the scanned UID, material/color and integer mass (1–5000 g). Firmware independently checks the physical UID and blank state before writing. Existing tag edits still preserve remaining mass. No calibration, platform zero, fan setting or other UID's baseline is changed. Network timeouts require reading the tag again before retrying; a successful write whose acknowledgement was lost may already have initialized it.
+This operation is only for blank tags and requires NFC API v3. It does not expose arbitrary resets of used-spool remaining mass. The server checks ownership, freshness, pending requests, the scanned UID, material/color and integer mass (1–5000 g). Firmware independently checks the physical UID and blank state before writing. Existing tag edits still preserve remaining mass. No calibration, platform zero, fan setting or other UID's baseline is changed. After a timeout, **Retry write** checks whether the first write already initialized the tag.
 
 Software validation (2026-11-30): 30 mobile tests, production web build, signed MQTT/NFC firmware build, four QEMU service tests and existing fixed-baseline tests passed. The subsequent API v4 hardware run initialized a blank tag through the production Dashboard and confirmed the result with a separate read.
 
 ### Replace an existing spool (NFC API v4)
 
-Choose **Read from tag**, then **Reset this spool**. The reset form starts with fresh fields rather than copying the old spool: fill material, color, optional product/brand/printing specifications, labeled capacity, and initial remaining mass. For a new 1 kg spool, use 1000 g for both; for a used spool, enter its actual remaining mass. Empty optional fields are cleared. Check the confirmation naming the current UID, then choose **Reset and save new details**. Cancel does not write anything.
+After the tag is identified, open **Filament → Reuse this tag**. The reset form starts with fresh fields rather than copying the old spool: fill material, color, optional product/brand/printing specifications, labeled capacity, and initial remaining mass. For a new 1 kg spool, use 1000 g for both; for a used spool, enter its actual remaining mass. Empty optional fields are cleared. Check the confirmation naming the current UID, then choose **Reset and save new details**. Cancel does not write anything.
 
 Reset replaces the recognized tag's user data and invalidates only that UID's stored weighing baseline. The hardware UID, calibration, platform zero, fan thresholds and other UIDs' baselines are retained. The new baseline is established by stable calibrated weighing after the verified reset; the tag receipt alone is not a baseline confirmation. Firmware v1–v3 devices show an upgrade notice and cannot receive reset commands from this UI.
 
 A persistent per-UID reset marker blocks automatic weight writes if reset is interrupted. Keep the same tag in range, read again and retry reset with explicit UID confirmation. The firmware can recover a partially written tag only when that UID has its own pending reset marker. It does not blindly erase arbitrary unsupported tags. Multi-page tag writes are not atomic on power loss.
 
 Validation: 33 mobile tests; 7 real-service QEMU cases; 13 NFC/worker regression cases (including resetting a still-mounted UID); host settings test proving selected-UID deletion and byte-identical other baseline/calibration/zero/threshold records. Production web and signed firmware builds pass. The [API v4 hardware acceptance record](../firmware/README.md#nfc-api-v4-hardware-acceptance-2026-11-30) documents a verified physical reset and blank-tag setup on one DK. It also records intermittent scale errors.
+
+The Monitor page refreshes its authorized device snapshot on routed Supabase events.
+A visible tab also checks after 15 seconds of event silence. If subscriptions are
+unavailable it polls every five seconds, briefly every 1.2 seconds while an online
+box is identifying a spool or waiting for live weight. Hidden tabs suspend polling.

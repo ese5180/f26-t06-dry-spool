@@ -3,11 +3,17 @@ import { ApiError } from './http.mjs';
 import { validSerial } from './ownership.mjs';
 import { filamentProfile, shadowProfile } from './filament.mjs';
 
+import {materialTypes} from './tag-materials.mjs';
 import {tagState, displayedFilament} from './nfc.mjs';
 
 const modes = ['auto', 'on', 'off'];
 const phases = ['queued', 'checking', 'transferring', 'restarting', 'idle', 'failed', 'up_to_date'];
 const finite = n => Number.isFinite(n) ? n : null;
+
+function mountedUid(sample) {
+  return (sample?.spool_bound || (sample?.binding_api === 2 && sample.identified === true)) && !sample.spool_changing && !sample.platform_empty &&
+    /^[0-9a-f]{14}$/i.test(sample.bound_uid || '') ? sample.bound_uid.toLowerCase() : null;
+}
 
 export function device(slot, shadow, now = Date.now()) {
   const sample = shadow.reported?.dryspool || {};
@@ -18,10 +24,23 @@ export function device(slot, shadow, now = Date.now()) {
   const pending = Boolean(desired?.request > 0 && desired.expires * 1000 > now &&
     !(ack?.request === desired.request && ack.mode === desired.mode && ack.expires === desired.expires));
   const env = sample.env_valid === true;
-  const liveWeight = sample.grams_valid === true && sample.platform_empty !== true && (sample.binding_api !== 1 || (sample.spool_bound === true && sample.spool_changing !== true));
+  const bindingSupported = [1,2].includes(sample.binding_api);
+  const liveWeight = sample.grams_valid === true && sample.platform_empty !== true && (!bindingSupported || (sample.spool_bound === true && sample.spool_changing !== true));
   const fan = sample.fan_valid === true && typeof sample.fan_on === 'boolean' ? sample.fan_on : null;
   const nfc = tagState(shadow,now);
-  const spool = displayedFilament(shadow,nfc);
+  const boundUid = mountedUid(sample);
+  const earlyIdentity = sample.binding_api === 2;
+  let spool = displayedFilament(shadow,nfc);
+  if (earlyIdentity && boundUid && spool?.tagUid !== boundUid) {
+    const colorHex = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(sample.tag_color) ? sample.tag_color.slice(0,7).toUpperCase() : '';
+    const material = materialTypes[sample.tag_material] || '';
+    spool = material || colorHex ? {material,colorHex,tagUid:boundUid,source:'tag',detected:true,identityOnly:true} : null;
+  }
+  const readable = nfc?.state === 'ready' && nfc.uid && !sample.platform_empty && !sample.spool_changing &&
+    (earlyIdentity ? nfc.uid === boundUid : !boundUid || nfc.uid === boundUid);
+  // Old firmware leaves newer fields in the merged shadow after a rollback.
+  const reportsBoundWeights = Boolean(boundUid && [5,6].includes(shadow.reported?.nfc?.api));
+  const savedOnBox = reportsBoundWeights && Number.isInteger(sample.tag_saved_g);
   return {
     slot, device: 'DrySpool ' + slot, ts, online, pending, desired: desired?.mode ?? null,
     desiredId: desired?.request ?? null,
@@ -33,12 +52,24 @@ export function device(slot, shadow, now = Date.now()) {
     gramsAt: liveWeight ? ts : (Number.isSafeInteger(sample.last_weight_ms) ? sample.last_weight_ms : null),
     fan, spool,
     nfc,
-    bindingSupported: sample.binding_api === 1,
+    bindingSupported, earlyIdentity,
     spoolBound: sample.spool_bound === true, tagPresent: sample.tag_present === true,
     spoolChanging: sample.spool_changing === true,
     platformEmpty: sample.platform_empty === true,
-    boundUid: /^[0-9a-f]{14}$/i.test(sample.bound_uid || '') ? sample.bound_uid.toLowerCase() : null,
-    humidityControl: sample.humidity_api === 1,
+    boundUid,
+    tagWeights: reportsBoundWeights ? {
+      nominalG: sample.bound_nominal_g >= 1 ? finite(sample.bound_nominal_g) : null,
+      emptyG: sample.bound_empty_g >= 0 ? finite(sample.bound_empty_g) : null
+    } : null,
+    tareInvalid: reportsBoundWeights && sample.tare_invalid === true,
+    tagSavedG: readable ? nfc.remaining : savedOnBox && sample.tag_saved_g >= 0 ? sample.tag_saved_g : null,
+    tagWeightObserved: Boolean(readable || savedOnBox),
+    mountId: sample.mount_id || null,
+    syncReady: nfc?.canSync && sample.sync_ready === true && online && liveWeight && boundUid === nfc.uid,
+    humidityControl: [1,2].includes(sample.humidity_api),
+    humidityPolicy: sample.humidity_api === 2,
+    rhSource: sample.humidity_api === 2 ? sample.rh_source : null,
+    customOff: finite(sample.custom_off), customOn: finite(sample.custom_on),
     rhOff: finite(sample.rh_off), rhOn: finite(sample.rh_on),
     humidityRequest: sample.humidity_request ?? null, humidityError: sample.humidity_error ?? null,
     mode: modes.includes(sample.mode) ? sample.mode : null,
@@ -57,12 +88,18 @@ export function device(slot, shadow, now = Date.now()) {
 
 export async function saveFilament(id, value, read = readShadow, clock = Date.now) {
   const fields = filamentProfile(value);
-  const tag = tagState(await read(id),clock());
-  const uid = tag?.uid ?? null;
+  const shadow = await read(id);
+  const tag = tagState(shadow,clock());
+  const uid = tag?.uid ?? mountedUid(shadow.reported?.dryspool);
+  if (uid && fields.emptyG == null && (value.emptyG === '' || value.clearEmpty === true)) fields.clearEmpty = true;
   if (value.expectedUid !== undefined && value.expectedUid !== uid) {
     throw new ApiError(409,'The spool changed while you were editing. Cancel and reopen Edit filament for the current spool.');
   }
-  const profile = {...fields, ...(uid ? {tagUid:uid} : {}), source: 'manual', version: 1, updatedMs: clock()};
+  const mountId = !uid && shadow.reported?.dryspool?.mount_id || null;
+  if (!uid && value.expectedMount !== undefined && value.expectedMount !== mountId)
+    throw new ApiError(409,'The spool changed while editing. Reopen the editor.');
+  const materialType = Number(Object.keys(materialTypes).find(key=>materialTypes[key] === fields.material.toUpperCase()) ?? -1);
+  const profile = {...fields, ...(mountId ? {mountId,materialType} : {}), ...(uid ? {tagUid:uid} : {}), source: 'manual', version: 1, updatedMs: clock()};
   // Merge only metadata; never replace fan commands or reported sensor state.
   await read(id, {desired: {config: {filament: shadowProfile(profile)}}});
   return profile;
@@ -119,16 +156,18 @@ export async function commandSerial(id, mode, read = readShadow, clock = Date.no
   return { request, expires };
 }
 
-export async function setHumidity(id, off, on, read = readShadow, clock = Date.now) {
+export async function setHumidity(id, off, on, read = readShadow, clock = Date.now, custom) {
   if (!Number.isInteger(off) || !Number.isInteger(on) || off < 0 || on > 100 || off >= on)
     throw new ApiError(400, 'Use whole percentages: 0 ≤ off < on ≤ 100.');
   const shadow = await read(id); const now = clock(); const current = device('id-'+id,shadow,now);
   if (!current.online || !current.humidityControl) throw new ApiError(409,'Wait for an online box with humidity control support.');
+  if (current.humidityPolicy && typeof custom !== 'boolean') throw new ApiError(400,'Choose the threshold source.');
+  if (!current.humidityPolicy && custom !== undefined) throw new ApiError(409,'Update the box firmware to select a threshold source.');
   const pending = shadow.desired?.config?.humidity;
   if (pending?.request && pending.expires*1000>now && current.humidityRequest!==pending.request)
     throw new ApiError(409,'Waiting for the previous humidity setting to be confirmed.');
   const request=randomInt(1,0x7fffffff), expires=Math.floor(now/1000)+45;
-  await read(id,{desired:{config:{humidity:{off,on,request,expires}}}});
+  await read(id,{desired:{config:{humidity:{off,on,request,expires,...(current.humidityPolicy ? {custom} : {})}}}});
   return {request,expires};
 }
 

@@ -4,7 +4,7 @@ import {performTagAction} from '../../../../../lib/nfc.mjs';
 
 import {readShadow} from '../../../../../lib/cloud.mjs';
 
-export const maxDuration = 90;
+export const maxDuration = 120;
 
 export const POST = route(async (req,{params}) => {
   const store = await ownedDevices(req);

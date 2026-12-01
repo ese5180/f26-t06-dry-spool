@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import PrintEstimate from "./print-estimate";
 import ProductView from "./product-view";
 import { storageGuidance } from "../lib/storage.mjs";
 import { api } from "./client-api";
@@ -10,7 +11,7 @@ import TagPanel from './tag-panel';
 import FilamentPanel from "./filament-panel";
 import HumidityControl from "./humidity-control";
 import FotaControl from "./fota-control";
-import { weightStatus } from "../lib/weight-status.mjs";
+import { retainBoundProfile, spoolView, visibleProfile, weightReading, weightStatus } from "../lib/weight-status.mjs";
 
 const MODES = { auto: "Auto", on: "On", off: "Off" };
 const OTA_PHASES = {
@@ -27,10 +28,10 @@ function boxStatus(data, now, cloudError) {
   return data.online && now - data.ts < controlAge ? "Online" : "Offline";
 }
 
-function ReadingValue({ value, unit, maximumFractionDigits = 1 }) {
+function ReadingValue({ value, unit, placeholder = 'No reading', maximumFractionDigits = 1 }) {
   return Number.isFinite(value)
     ? <>{value.toLocaleString("en-US", { maximumFractionDigits })} <small>{unit}</small></>
-    : <span className="missing-reading">No reading</span>;
+    : <span className="missing-reading">{placeholder}</span>;
 }
 
 function Metric({ name, icon, ...reading }) {
@@ -40,10 +41,10 @@ function Metric({ name, icon, ...reading }) {
   </div>;
 }
 
-function SummaryMetric({ name, value, unit }) {
+function SummaryMetric({ name, ...reading }) {
   return <span className="summary-metric">
     <span className="summary-label">{name}</span>
-    <span className="summary-value"><ReadingValue value={value} unit={unit} /></span>
+    <span className="summary-value"><ReadingValue {...reading} /></span>
   </span>;
 }
 
@@ -52,12 +53,23 @@ function Box({ data, networkError, now, reload, openSettings }) {
   const [sending, setSending] = useState(false);
   const [command, setCommand] = useState(null);
   const [error, setError] = useState("");
-  const [editingFilament, setEditingFilament] = useState(false);
+  const [editingKey, setEditingKey] = useState(null);
   const [tagBusy, setTagBusy] = useState(false);
+  const [writeReceipt, setWriteReceipt] = useState(null);
   const [recentProfile, setRecentProfile] = useState(null);
-  const sameSpool = !data.spool?.detected || recentProfile?.tagUid === data.spool.tagUid;
-  const profile = recentProfile && sameSpool && recentProfile.updatedMs > (data.spool?.updatedMs || 0)
-    ? recentProfile : data.spool;
+  const view = spoolView(data);
+  const currentUid = data.boundUid || data.nfc?.uid;
+  if (writeReceipt && (view === 'empty' || (currentUid && currentUid !== writeReceipt.uid))) {
+    setWriteReceipt(null);
+  }
+  const editorKey = [(view === 'identified' ? 'loaded' : view), data.boundUid || data.nfc?.uid || data.mountId].join('/');
+  if (editingKey !== null && editingKey !== editorKey) setEditingKey(null);
+  const editingFilament = editingKey === editorKey;
+  const setEditingFilament = active => setEditingKey(active ? editorKey : null);
+  const current = visibleProfile(data, data.spool);
+  const recent = visibleProfile(data, recentProfile);
+  const profile = recent && (!current?.tagUid || recent.tagUid === current.tagUid) &&
+    recent.updatedMs > (current?.updatedMs || 0) ? recent : current;
   const timestamp = data?.ts;
   const age = now - timestamp;
   const fresh = Number.isFinite(timestamp) && timestamp > 0 && age >= -10_000 && age < controlAge;
@@ -96,28 +108,32 @@ function Box({ data, networkError, now, reload, openSettings }) {
       </div>
     </div>
     <div className="device-status"><span className={"state" + (connected ? " active" : "")}><i />{state}</span>
-    <p className="last-report">{timestamp > 0 ? <>Last report <time dateTime={new Date(timestamp).toISOString()}>
+    <p className="last-report">{data.preview ? 'Simulated readings' : timestamp > 0 ? <>Last report <time dateTime={new Date(timestamp).toISOString()}>
       {new Date(timestamp).toLocaleString()}</time></> : "No reports yet"}</p>
     </div>
     {!connected && timestamp > 0 && <p className="stale-note">Last recorded readings</p>}
     <div className="device-overview">
-      <ProductView color={profile?.colorHex} />
+      <ProductView color={profile?.colorHex} state={view} />
       <dl className={"readings" + (!connected ? " stale" : "")}>
         <Metric name="Humidity" icon="humidity" value={data?.humidity} unit="% RH" />
         <Metric name="Temperature" icon="temperature" value={data?.temperature} unit="°C" />
-        <Metric name={data.gramsLive ? "Filament left" : "Last confirmed weight"} icon="filament" value={data?.grams} unit="g" />
+        <Metric icon="filament" {...weightReading(data, connected)} />
+        <PrintEstimate grams={view === 'loaded' && connected && data.gramsLive ? data.grams : null}
+          placeholder={view === 'empty' ? 'No spool' : 'Awaiting live weight'} />
       </dl>
     </div>
-    {!data.gramsLive && Number.isFinite(data.grams) && <p className="stale-note" role="status">
-      Previous reading — awaiting a fresh weight and tag confirmation. This may belong to a previous spool.
+    {view === 'loaded' && !connected && Number.isFinite(data.grams) && <p className="stale-note" role="status">
+      Last confirmed weight.
       {data.gramsAt > 0 && <> Recorded {new Date(data.gramsAt).toLocaleString()}.</>}
     </p>}
-    {data.bindingSupported && <p className="supporting" role="status">{weightStatus(data, connected)}</p>}
-    <div className="device-panels">
-    <FilamentPanel box={data} profile={profile} onSave={setRecentProfile} editing={editingFilament}
-      setEditing={setEditingFilament} tagBusy={tagBusy || data.nfc?.pending} connected={connected} reload={reload} />
-    <TagPanel box={data} profile={profile} onRead={setRecentProfile} editing={editingFilament}
+    {data.bindingSupported && <p className={connected && (view === 'identified' || (view === 'pending' && (data.mountId || data.spoolChanging))) ? 'mount-progress' : 'supporting'} role="status">{weightStatus(data, connected)}</p>}
+    {!data.preview && <><div className="device-panels">
+    <FilamentPanel key={editorKey} box={data} view={view} profile={profile} onSave={setRecentProfile} editing={editingFilament}
+      setEditing={setEditingFilament} tagBusy={tagBusy || data.nfc?.pending} setTagBusy={setTagBusy}
+      receipt={view !== 'empty' && !data.spoolChanging && currentUid === writeReceipt?.uid ? writeReceipt : null} setReceipt={setWriteReceipt} connected={connected} reload={reload}>
+    <TagPanel box={data} onRead={setRecentProfile} editing={editingFilament}
       busy={tagBusy} setBusy={setTagBusy} connected={connected} reload={reload} />
+    </FilamentPanel>
     <section className="box controls">
       <div className="controlheading"><h3>Fan mode</h3><span>Fan {connected ? output.toLowerCase() : "state unknown"}</span></div>
       <div className="segments" role="group" aria-label={label + " fan controls"}>
@@ -126,14 +142,14 @@ function Box({ data, networkError, now, reload, openSettings }) {
             aria-pressed={data?.mode === mode} onClick={() => control(mode)}>{name}</button>)}
       </div>
       {feedback && <p role="status" className="feedback">{feedback}</p>}
-    <HumidityControl key={data.serial} box={data} connected={connected} now={now} reload={reload} />
+    {data.mode === 'auto' && <HumidityControl key={data.serial} box={data} connected={connected} now={now} reload={reload} />}
     </section>
     </div>
     {(firmware || ota) && <dl className="firmware" aria-label={label + " firmware"}>
       {firmware && <div><dt>Firmware version</dt><dd>{firmware}</dd></div>}
       {ota && <div><dt>Update status</dt><dd>{ota}</dd></div>}
     </dl>}
-    <FotaControl key={data.serial} box={data} connected={connected} now={now} reload={reload}/>
+    <FotaControl key={data.serial} box={data} connected={connected} now={now} reload={reload}/></>}
   </article>;
 }
 
@@ -196,7 +212,8 @@ function DeviceSettings({box, reload}) {
 }
 
 export default function Dashboard({account,signOut,onExpired}) {
-  const [devices, setDevices] = useState(null);
+  const [ownedBoxes, setDevices] = useState(null);
+  const [previewState, setPreviewState] = useState('pending');
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [tab, setTab] = useState("monitor");
   const [editing, setEditing] = useState(false);
@@ -209,31 +226,49 @@ export default function Dashboard({account,signOut,onExpired}) {
   useEffect(() => {
     let active = true, inFlight = false, again = false, live = false;
     let timer, request, stopUpdates;
+    const settlingSince = new Map();
     async function refreshData() {
       if (document.hidden || !active) return;
       if (inFlight) { again = true; return; }
       clearTimeout(timer);
       inFlight = true;
+      // A healthy websocket can outlive a stalled routing webhook.
+      let pollDelay = live ? 15000 : 5000;
       request = new AbortController();
       const timeout = setTimeout(() => request.abort(),18_000);
       try {
         const {payload:value} = await api("/api/devices",undefined,request.signal);
         if (!active) return;
         if (!Array.isArray(value)) throw new Error("Unexpected device data format.");
-        setDevices(value); setError("");
+        for (const box of value) {
+          const settling = !box.spoolBound && (box.mountId || box.spoolChanging);
+          const weightLost = box.spoolBound && !box.gramsLive && !box.tareInvalid;
+          if (!live && box.online && box.earlyIdentity && !box.platformEmpty && (settling || weightLost)) {
+            const since = settlingSince.get(box.serial) ?? Date.now();
+            settlingSince.set(box.serial, since);
+            if (Date.now() - since < 30000) pollDelay = 1200;
+          } else {
+            settlingSince.delete(box.serial);
+          }
+        }
+        setDevices(previous => {
+          const bySerial = new Map(previous?.map(box => [box.serial,box]));
+          return value.map(box => retainBoundProfile(box,bySerial.get(box.serial)));
+        });
+        setError("");
       } catch (e) {
         if (!active) return;
         if (e.status === 401) { active = false; stopUpdates?.(); onExpired(); return; }
         setError(e.status ? e.message : "Lost connection to the cloud.");
         // A failed event-triggered read needs a bounded retry even without another event.
-        if (live) timer = setTimeout(refreshData,5000);
+        pollDelay = 5000;
       } finally {
         clearTimeout(timeout);
         inFlight = false;
         if (active && !document.hidden) {
           setNow(Date.now());
           if (again) { again = false; clearTimeout(timer); timer = setTimeout(refreshData,100); }
-          else if (!live) timer = setTimeout(refreshData,5000);
+          else timer = setTimeout(refreshData,pollDelay);
         }
       }
     }
@@ -264,6 +299,16 @@ export default function Dashboard({account,signOut,onExpired}) {
     const timer = setInterval(() => setNow(Date.now()), 2000);
     return () => clearInterval(timer);
   }, []);
+  const showPreview = process.env.NEXT_PUBLIC_DRYSPOOL_DEMO_PREVIEW === '1' && now > 0 &&
+    tab === 'monitor' && new URLSearchParams(window.location.search).get('previewBox') === '1';
+  const devices = showPreview && ownedBoxes ? [{
+    serial:'local:virtual-preview', slot:'local:virtual-preview', label:'Virtual Demo Box', preview:true,
+    ts:now, online:true, humidity:18.4, temperature:24.2, bindingSupported:true,
+    platformEmpty:previewState === 'empty', spoolBound:previewState === 'loaded',
+    tagPresent:previewState === 'loaded', gramsLive:previewState === 'loaded',
+    grams:previewState === 'loaded' ? 420 : null,
+    spool:previewState === 'loaded' ? {material:'PETG',colorHex:'#4775B5'} : null,
+  }, ...ownedBoxes] : ownedBoxes;
   const selected = selectedSlot === "all" ? null :
     devices?.find(d => d.slot === selectedSlot) || devices?.[0];
   const onlineCount = devices?.filter(d => boxStatus(d, now, error) === "Online").length || 0;
@@ -311,20 +356,24 @@ export default function Dashboard({account,signOut,onExpired}) {
       <h2>Welcome to DrySpool</h2><p>No boxes are linked to this account.</p>
     </section>}
     {tab === "monitor" && selected && <>
+      {selected.preview && <label className="box-picker">Preview spool state
+        <select value={previewState} onChange={e=>setPreviewState(e.target.value)}>
+          <option value="empty">Empty</option><option value="pending">Identifying</option><option value="loaded">Identified</option>
+        </select><Icon name="chevron" /></label>}
       <Box key={selected.serial} data={selected} networkError={!!error} now={now} reload={reload}
-        openSettings={() => select(selected,{edit:true})} />
+        openSettings={selected.preview ? undefined : () => select(selected,{edit:true})} />
     </>}
     {tab === "monitor" && !selected && devices?.length > 0 && <section className="overview" aria-label="Boxes">
       {devices.map(box => {
         const state = boxStatus(box, now, error);
         const live = state === "Online";
-        const guidance = live && storageGuidance(box.spool?.material, box.humidity);
+        const guidance = live && storageGuidance(visibleProfile(box,box.spool)?.material, box.humidity);
         return <button type="button" key={box.serial} className="summary-card box" onClick={() => select(box)}>
           <strong>{box.label}</strong><span className={"state" + (live ? " active" : "")}><i />{state}</span>
           <span className="summary-readings">
             <SummaryMetric name="Humidity" value={box.humidity} unit="% RH" />
             <SummaryMetric name="Temperature" value={box.temperature} unit="°C" />
-            <SummaryMetric name={box.gramsLive ? "Filament left" : "Last confirmed weight"} value={box.grams} unit="g" />
+            <SummaryMetric {...weightReading(box, live)} />
           </span>
           {guidance?.above && <span className="summary-alert">Above recommended humidity</span>}
           {!live && [box.humidity, box.temperature, box.grams].some(Number.isFinite) && <small>Last recorded</small>}
