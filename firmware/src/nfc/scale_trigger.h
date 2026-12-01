@@ -8,8 +8,6 @@ enum mount_event {
 };
 struct mount_state {
 	bool mounted, identified, load_present, empty;
- int unload_count;
-	int anchor, count;
 	int64_t last_ms;
 };
 /* Input is platform-tared spool + filament, in grams. */

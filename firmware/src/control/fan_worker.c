@@ -2,6 +2,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include "fan.h"
+#include "fan_limits.h"
 #include "fan_worker.h"
 #include "spool/profile.h"
 
@@ -40,7 +41,8 @@ static void worker(void *a, void *b, void *c)
 		struct profile p;
 		profile_get(&p);
 		struct fan_request request = dryspool_get_fan_request();
-		bool target = fan_mode_output(request.mode, on, valid, rh, p.rh_off, p.rh_on);
+		struct fan_limits limits = current_fan_limits(&p);
+		bool target = fan_mode_output(request.mode, on, valid, rh, limits.off, limits.on);
 		bool applied = fan_apply(target) == 0;
 		if (applied) {
 			on = target;

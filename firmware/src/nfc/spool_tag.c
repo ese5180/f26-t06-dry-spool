@@ -9,7 +9,7 @@
  * stays in its original encoding when an individual field is edited. */
 struct entry {
 	struct tag_slice value;
-	size_t used, header;
+	size_t used, header, key_offset;
 };
 
 /* Bound recursive CBOR nesting to the shell/cloud worker stack budget. */
@@ -48,6 +48,7 @@ static int lookup(struct tag_slice map, unsigned key, struct entry *out)
 	out->header = d->payload - map.data;
 	while (!zcbor_array_at_end(d)) {
 		uint32_t k;
+		size_t key_offset = d->payload - map.data;
 		if (!zcbor_uint32_decode(d, &k)) {
 			return -EBADMSG;
 		}
@@ -59,6 +60,7 @@ static int lookup(struct tag_slice map, unsigned key, struct entry *out)
 			if (out->value.data) {
 				return -EBADMSG;
 			}
+			out->key_offset = key_offset;
 			out->value = (struct tag_slice){map.data + (start - map.data),
 							d->payload - start};
 		}
@@ -206,6 +208,27 @@ static int writable(struct spool_tag *tag)
 	double flag;
 	int rc = spool_tag_number(tag->main, SPOOL_PROTECTION, &flag);
 	return rc == -ENOENT ? 0 : rc ? rc : flag == 0 ? 0 : -EACCES;
+}
+
+int spool_clear_empty(struct spool_tag *tag)
+{
+	int rc = writable(tag);
+	if (rc) return rc;
+	struct tag_slice map = tag->main;
+	struct entry e;
+	rc = lookup(map, SPOOL_EMPTY, &e);
+	if (rc == -ENOENT) return 0;
+	if (rc) return rc;
+	/* Drop only this key/value. Leave all other encoded fields and regions intact. */
+	size_t after = e.value.data + e.value.size - map.data;
+	size_t tail = e.used - (map.data[0] == 0xbf) - after;
+	size_t before = e.key_offset - e.header;
+	memmove(map.data + 1, map.data + e.header, before);
+	memmove(map.data + 1 + before, map.data + after, tail);
+	map.data[0] = 0xbf;
+	map.data[1 + before + tail] = 0xff;
+	memset(map.data + 2 + before + tail, 0, e.used - (2 + before + tail));
+	return 0;
 }
 
 static int put_number(struct tag_slice map, unsigned key, double value)

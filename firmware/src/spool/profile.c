@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <string.h>
+#include <stddef.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/settings/settings.h>
@@ -9,9 +10,9 @@
 
 LOG_MODULE_REGISTER(dryspool_profile, LOG_LEVEL_INF);
 
-#define PROFILE_KEY "dryspool/v2"
+#define PROFILE_KEY "dryspool/v3"
 BUILD_ASSERT(sizeof(struct profile_v1) == 56, "dryspool/v1 record format changed");
-BUILD_ASSERT(sizeof(struct profile) == 72, "dryspool/v2 record format changed");
+BUILD_ASSERT(offsetof(struct profile, custom_rh) == 72, "dryspool/v2 record format changed");
 
 static struct profile active = {.empty_g = -1, .low_g = 100, .rh_off = 30, .rh_on = 40};
 static uint32_t revision;
@@ -28,7 +29,7 @@ static bool valid(const struct profile *p)
 			return false;
 		}
 	}
-	return p->rh_off >= 0 && p->rh_on <= 100 && p->rh_off < p->rh_on && p->empty_g >= -1 &&
+	return (p->custom_rh == 0 || p->custom_rh == 1) && p->rh_off >= 0 && p->rh_on <= 100 && p->rh_off < p->rh_on && p->empty_g >= -1 &&
 	       p->empty_g <= SCALE_CAPACITY_G && p->low_g >= 0 && p->low_g <= SCALE_CAPACITY_G &&
 	       memchr(p->spool, '\0', sizeof(p->spool)) != NULL;
 }
@@ -54,7 +55,7 @@ uint32_t profile_get(struct profile *out)
 
 int profile_init(void)
 {
-	struct profile loaded;
+	struct profile loaded = {0};
 	struct profile previous;
 	int rc = 0;
 
@@ -63,6 +64,15 @@ int profile_init(void)
 		rc = settings_subsys_init();
 		if (!rc) {
 			ssize_t len = settings_load_one(PROFILE_KEY, &loaded, sizeof(loaded));
+			if (len == -ENOENT || len == 0) {
+				size_t prefix = offsetof(struct profile, custom_rh);
+				len = settings_load_one("dryspool/v2", &loaded, prefix);
+				if (len == (ssize_t)prefix && valid(&loaded)) {
+					/* Start in material mode and retain the old manual thresholds.
+					 * Leave v2 intact for rollback. Save v3 on the next edit. */
+					len = sizeof(loaded);
+				}
+			}
 			if (len == sizeof(loaded) && valid(&loaded)) {
 				publish(&loaded);
 			} else if (len == -ENOENT || len == 0) {

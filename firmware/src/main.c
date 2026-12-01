@@ -6,6 +6,7 @@
 #include "spool/calibration.h"
 #include "sensors/environment.h"
 #include "control/fan.h"
+#include "control/fan_limits.h"
 #include "control/fan_worker.h"
 #include "spool/profile.h"
 #include "readings.h"
@@ -37,7 +38,7 @@ static void update_environment(struct dryspool_sample *sample, const struct prof
 		format_reading(temperature, sizeof(temperature), sample->temperature_mc);
 		format_reading(humidity, sizeof(humidity), sample->humidity_mpct);
 		LOG_INF("Temperature: %s °C | Humidity: %s%% RH%s", temperature, humidity,
-			sample->humidity_mpct >= profile->rh_on * 1000 ? " (high)" : "");
+			sample->humidity_mpct >= current_fan_limits(profile).on * 1000 ? " (high)" : "");
 	} else {
 		LOG_WRN("Temperature and humidity unavailable (sensor error %d)", rc);
 	}
@@ -133,6 +134,10 @@ int main(void)
 #ifdef CONFIG_SAMPLE_MEMFAULT_FOTA
 		trial_image_check(storage_ready && sample.env_valid && sample.raw_valid && sample.fan_valid);
 #endif
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+		nfc_wait_for_scale();
+#else
 		k_sleep(K_SECONDS(2));
+#endif
 	}
 }

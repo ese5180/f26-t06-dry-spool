@@ -13,6 +13,7 @@
 #include "telemetry.h"
 #include "spool/profile.h"
 #include "control/fan_worker.h"
+#include "control/fan_limits.h"
 #ifdef CONFIG_DRYSPOOL_NFC
 #include "nfc_shadow.h"
 #include "nfc/scale_adapter.h"
@@ -26,7 +27,7 @@ static struct fan_request command;
 static uint32_t expires;
 static K_MUTEX_DEFINE(fan_command_lock);
 static K_MUTEX_DEFINE(humidity_lock);
-struct humidity_command { int off, on, request; uint32_t expires; };
+struct humidity_command { int off, on, request; uint32_t expires; bool custom; };
 static struct humidity_command humidity_pending, humidity_ack;
 static int humidity_error;
 
@@ -34,12 +35,13 @@ static void humidity_command_receive(const cJSON *root)
 {
  const cJSON *cfg=cJSON_GetObjectItemCaseSensitive(root,"config");
  const cJSON *h=cJSON_GetObjectItemCaseSensitive(cfg,"humidity");
+ const cJSON *custom=cJSON_GetObjectItemCaseSensitive(h,"custom");
  const cJSON *off=cJSON_GetObjectItemCaseSensitive(h,"off");
  const cJSON *on=cJSON_GetObjectItemCaseSensitive(h,"on");
  const cJSON *id=cJSON_GetObjectItemCaseSensitive(h,"request");
  const cJSON *until=cJSON_GetObjectItemCaseSensitive(h,"expires");
  int64_t now;
- if (!cJSON_IsNumber(off) || !cJSON_IsNumber(on) || !cJSON_IsNumber(id) || !cJSON_IsNumber(until) ||
+ if (!cJSON_IsBool(custom) || !cJSON_IsNumber(off) || !cJSON_IsNumber(on) || !cJSON_IsNumber(id) || !cJSON_IsNumber(until) ||
      off->valuedouble<0 || on->valuedouble>100 || off->valuedouble>=on->valuedouble ||
      off->valuedouble!=(int)off->valuedouble || on->valuedouble!=(int)on->valuedouble ||
      id->valuedouble<1 || id->valuedouble>INT32_MAX || id->valuedouble!=(int)id->valuedouble ||
@@ -49,7 +51,7 @@ static void humidity_command_receive(const cJSON *root)
  if (left<=0 || left>60000) return;
  k_mutex_lock(&humidity_lock,K_FOREVER);
  if (id->valueint!=humidity_ack.request && id->valueint!=humidity_pending.request)
-  humidity_pending=(struct humidity_command){off->valueint,on->valueint,id->valueint,(uint32_t)until->valuedouble};
+  humidity_pending=(struct humidity_command){off->valueint,on->valueint,id->valueint,(uint32_t)until->valuedouble,cJSON_IsTrue(custom)};
  k_mutex_unlock(&humidity_lock);
 }
 
@@ -65,8 +67,8 @@ static void humidity_apply(void)
  int64_t now; int rc=0;
  if (date_time_now(&now) || now>=(int64_t)q.expires*1000) rc=-ETIMEDOUT;
  else if (!revision) rc=-EAGAIN;
- else if (p.rh_off!=q.off || p.rh_on!=q.on) {
-  p.rh_off=q.off; p.rh_on=q.on;
+ else if (p.rh_off!=q.off || p.rh_on!=q.on || p.custom_rh!=q.custom) {
+  p.rh_off=q.off; p.rh_on=q.on; p.custom_rh=q.custom;
   rc=profile_save(&p,revision);
  }
  if (!rc) fan_control_wake();
@@ -134,6 +136,14 @@ void dryspool_shadow_command(const cJSON *root, bool fan_changed, bool nfc_chang
 #ifdef CONFIG_DRYSPOOL_NFC
 	if (nfc_changed) {
 		const cJSON *config = cJSON_GetObjectItemCaseSensitive(root, "config");
+		#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+		const cJSON *profile = cJSON_GetObjectItemCaseSensitive(config,"filament");
+		const cJSON *mount = cJSON_GetObjectItemCaseSensitive(profile,"mountId");
+		const cJSON *type = cJSON_GetObjectItemCaseSensitive(profile,"materialType");
+		if (positive_integer(mount,INT32_MAX) && cJSON_IsNumber(type) &&
+		    type->valuedouble==type->valueint && type->valueint>=-1 && type->valueint<=65535)
+			nfc_manual_material(mount->valueint,type->valueint);
+#endif
 		nfc_shadow_command(cJSON_GetObjectItemCaseSensitive(config, "nfc"));
 	}
 #endif
@@ -161,7 +171,7 @@ static int receive_command(void)
 	bool changed = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root, "config"), "fota") != NULL || fan_changed || cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root, "config"), "humidity") != NULL;
 #ifdef CONFIG_DRYSPOOL_NFC
 	const cJSON *config = cJSON_GetObjectItemCaseSensitive(root, "config");
-	bool nfc_changed = cJSON_GetObjectItemCaseSensitive(config, "nfc") != NULL;
+	bool nfc_changed = cJSON_GetObjectItemCaseSensitive(config, "nfc") || cJSON_GetObjectItemCaseSensitive(config,"filament");
 	changed |= nfc_changed;
 #endif
 	cJSON_Delete(root);
@@ -216,7 +226,7 @@ int dryspool_shadow_sync(void)
  k_mutex_unlock(&humidity_lock);
  struct profile humidity_profile; uint32_t humidity_ready=profile_get(&humidity_profile);
  if (h.request) snprintf(humidity_fields,sizeof(humidity_fields),
-  "\"humidity\":{\"off\":%d,\"on\":%d,\"request\":%d,\"expires\":%u}",h.off,h.on,h.request,h.expires);
+  "\"humidity\":{\"off\":%d,\"on\":%d,\"request\":%d,\"expires\":%u,\"custom\":%s}",h.off,h.on,h.request,h.expires,h.custom?"true":"false");
 	if (ack_expires && s.fan_valid && s.fan_request.id == ack_command.id &&
 	    s.fan_request.mode == ack_command.mode) {
 		snprintf(fan_ack, sizeof(fan_ack),
@@ -225,10 +235,11 @@ int dryspool_shadow_sync(void)
 	}
  if (fan_ack[0] || humidity_fields[0]) snprintf(ack,sizeof(ack),",\"config\":{%s%s%s}",
   fan_ack,fan_ack[0] && humidity_fields[0] ? "," : "",humidity_fields);
- char humidity_report[160];
+ struct fan_limits effective=current_fan_limits(&humidity_profile);
+ char humidity_report[260];
  snprintf(humidity_report,sizeof(humidity_report),
-  "\"humidity_api\":%d,\"rh_off\":%d,\"rh_on\":%d,\"humidity_request\":%d,\"humidity_error\":%d,",
-  humidity_ready ? 1 : 0,humidity_profile.rh_off,humidity_profile.rh_on,h.request,h_error);
+  "\"humidity_api\":%d,\"rh_off\":%d,\"rh_on\":%d,\"custom_off\":%d,\"custom_on\":%d,\"rh_source\":\"%s\",\"humidity_request\":%d,\"humidity_error\":%d,",
+  humidity_ready ? 2 : 0,effective.off,effective.on,humidity_profile.rh_off,humidity_profile.rh_on,effective.source,h.request,h_error);
  char fota_report[160]="";
 #ifdef CONFIG_SAMPLE_MEMFAULT_FOTA
  struct web_fota_status fota; memfault_fota_status(&fota);
@@ -236,12 +247,17 @@ int dryspool_shadow_sync(void)
   fota.boot,fota.request,fota.error,fota.expires);
 #endif
  char nfc_stamp[48] = "";
- char binding_report[220]="";
+ char binding_report[400]="";
 #ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
  struct nfc_binding_status binding; nfc_get_binding_status(&binding);
  snprintf(binding_report,sizeof(binding_report),
-  "\"binding_api\":1,\"spool_bound\":%s,\"tag_present\":%s,\"spool_changing\":%s,\"platform_empty\":%s,\"bound_uid\":\"%02x%02x%02x%02x%02x%02x%02x\",",
+  "\"binding_api\":2,\"identified\":%s,\"tag_material\":%d,\"tag_color\":\"%s\",\"spool_bound\":%s,\"tag_present\":%s,\"spool_changing\":%s,\"platform_empty\":%s,\"mount_id\":%u,\"sync_ready\":%s,\"tag_saved_g\":%d,\"bound_nominal_g\":%d,\"bound_empty_g\":%d,\"tare_invalid\":%s,\"bound_uid\":\"%02x%02x%02x%02x%02x%02x%02x\",",
+  binding.identified?"true":"false",binding.identified ? binding.material_code-1 : -1,binding.color,
   binding.bound?"true":"false",binding.present?"true":"false",binding.changing?"true":"false",binding.empty?"true":"false",
+  binding.mount_id,binding.sync_ready?"true":"false",binding.bound ? binding.tag_remaining_g : -1,
+  binding.bound && binding.nominal_g >= 0 && binding.nominal_g <= 65535 ? (int)(binding.nominal_g+0.5) : -1,
+  binding.bound && binding.empty_g >= 0 && binding.empty_g <= 65535 ? (int)(binding.empty_g+0.5) : -1,
+  binding.tare_invalid?"true":"false",
   binding.uid[0],binding.uid[1],binding.uid[2],binding.uid[3],binding.uid[4],binding.uid[5],binding.uid[6]);
 #endif
 #ifdef CONFIG_DRYSPOOL_NFC

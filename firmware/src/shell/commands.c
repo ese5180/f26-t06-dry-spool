@@ -111,6 +111,7 @@ static int edit_profile(struct profile *p, size_t argc, char **argv)
 	if (argc == 5 && !strcmp(argv[1], "limits") && parse_limit(argv[2], 100, &p->rh_off) &&
 	    parse_limit(argv[3], 100, &p->rh_on) && p->rh_off < p->rh_on &&
 	    parse_limit(argv[4], SCALE_CAPACITY_G, &p->low_g)) {
+		p->custom_rh = 1;
 		return 0;
 	}
 	return -EINVAL;

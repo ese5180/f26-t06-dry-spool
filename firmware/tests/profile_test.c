@@ -13,7 +13,7 @@ static struct profile_v1 legacy = {.empty_g = 210,
 				   .reference_g = 500,
 				   .tared = 1,
 				   .spool = "PLA01"};
-static bool has_v2, save_fail;
+static bool has_v2, has_v3, save_fail;
 static int writes;
 int settings_subsys_init(void)
 {
@@ -21,11 +21,17 @@ int settings_subsys_init(void)
 }
 ssize_t settings_load_one(const char *key, void *buf, size_t n)
 {
+	if (!strcmp(key, "dryspool/v3")) {
+		if (!has_v3) return -ENOENT;
+		assert(n == sizeof(saved));
+		memcpy(buf, &saved, n);
+		return n;
+	}
 	if (!strcmp(key, "dryspool/v2")) {
 		if (!has_v2) {
 			return -ENOENT;
 		}
-		assert(n == sizeof(saved));
+		assert(n == offsetof(struct profile,custom_rh));
 		memcpy(buf, &saved, n);
 		return n;
 	}
@@ -35,12 +41,12 @@ ssize_t settings_load_one(const char *key, void *buf, size_t n)
 }
 int settings_save_one(const char *key, const void *buf, size_t n)
 {
-	assert(!strcmp(key, "dryspool/v2") && n == sizeof(saved));
+	assert(!strcmp(key, "dryspool/v3") && n == sizeof(saved));
 	if (save_fail) {
 		return -EIO;
 	}
 	memcpy(&saved, buf, n);
-	has_v2 = true;
+	has_v3 = true;
 	writes++;
 	return 0;
 }
@@ -57,6 +63,7 @@ int main(void)
 	calibration_set_reference(&p, 0, 1100, 500);
 	calibration_tare(&p, 1, 200);
 	calibration_set_reference(&p, 1, -1800, 500);
+	p.custom_rh=1;
 	assert(profile_save(&p, rev) == 0);
 	assert(profile_save(&p, rev) == -EAGAIN);
 	revision = 0; /* reboot: v2 wins over legacy */
@@ -64,6 +71,10 @@ int main(void)
 	struct profile loaded;
 	rev = profile_get(&loaded);
 	assert(memcmp(&p, &loaded, sizeof(p)) == 0);
+	has_v3=false; has_v2=true; revision=0;
+	assert(profile_init()==0);
+	rev=profile_get(&loaded);
+	assert(loaded.custom_rh==0 && loaded.channel[1].span==p.channel[1].span && loaded.rh_on==p.rh_on);
 	p.low_g = 90;
 	save_fail = true;
 	assert(profile_save(&p, rev) == -EIO);

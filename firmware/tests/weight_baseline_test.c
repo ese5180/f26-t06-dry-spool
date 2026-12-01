@@ -11,6 +11,11 @@ int main(void)
 	struct weight_baseline b = {0};
 	assert(weight_baseline_remaining(&b, 821) < 0);
 	assert(!weight_baseline_create(&b, uid, 821, 500, 1000, &p));
+	assert(spool_remaining(&b, 821, -1) == 500);
+	assert(spool_remaining(&b, 821, 200) == 621);
+	assert(spool_remaining(&b, 821, 0) == 821);
+	assert(spool_remaining(&b, 200, 200) == 0);
+	assert(spool_remaining(&b, 199, 200) < 0);
 	assert(weight_baseline_remaining(&b, 821) == 500);
 	assert(weight_baseline_remaining(&b, 796) == 475);
 	assert(weight_baseline_remaining(&b, 616) == 295);

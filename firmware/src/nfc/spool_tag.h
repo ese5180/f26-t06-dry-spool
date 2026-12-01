@@ -30,6 +30,7 @@ struct spool_tag {
 int spool_tag_open(uint8_t *data, size_t size, struct spool_tag *tag);
 int spool_tag_number(struct tag_slice map, unsigned key, double *value);
 int spool_tag_bytes(struct tag_slice map, unsigned key, bool text, struct tag_slice *value);
+int spool_clear_empty(struct spool_tag *tag);
 int spool_set_number(struct spool_tag *tag, enum spool_key key, double value);
 int spool_set_bytes(struct spool_tag *tag, enum spool_key key, const void *value, size_t size);
 int spool_validate_temperatures(const struct spool_tag *tag);

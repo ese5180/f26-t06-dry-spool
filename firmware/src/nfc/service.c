@@ -92,6 +92,7 @@ static void describe(struct spool_tag *tag, struct nfc_result *r)
 		r->full_g = number_or_absent(tag->main, SPOOL_NOMINAL);
 	}
 	double remaining;
+	r->remaining_g = -1;
 	if (!spool_get_remaining(tag, &remaining) && remaining <= 65535) {
 		r->remaining_g = (int)(remaining + 0.5);
 	}
@@ -171,6 +172,7 @@ static int run(const struct nfc_request *req, struct nfc_result *out)
 		if (rc) return rc;
 #endif
 	}
+	int old_tare = req->action == NFC_EDIT ? number_or_absent(model.main, SPOOL_EMPTY) : -1;
 	switch (req->action) {
 	case NFC_INITIALIZE:
 	case NFC_SCAN:
@@ -183,6 +185,10 @@ static int run(const struct nfc_request *req, struct nfc_result *out)
 		}
 		for (size_t i = 0; i < req->count && !rc; ++i) {
 			const struct nfc_edit *e = &req->edits[i];
+			if (e->clear_empty) {
+				rc = req->action == NFC_EDIT && e->key == SPOOL_EMPTY ? spool_clear_empty(&model) : -EINVAL;
+				continue;
+			}
 			rc = e->bytes ? spool_set_bytes(&model, e->key, e->bytes, e->length)
 				      : spool_set_number(&model, e->key, e->number);
 		}
@@ -198,7 +204,8 @@ static int run(const struct nfc_request *req, struct nfc_result *out)
 		/* Reject external edits; a previously completed identical write is
 		 * safe to retry after an interrupted local confirmation save. */
 		describe(&model, out);
-		if (out->full_g != req->expected_full_g ||
+		if ((req->check_tare && out->empty_g != req->expected_empty_g) ||
+		    out->full_g != req->expected_full_g ||
 		    (out->remaining_g != req->expected_remaining_g &&
 		     out->remaining_g != req->remaining_g)) {
 			return -ESTALE;
@@ -234,6 +241,7 @@ static int run(const struct nfc_request *req, struct nfc_result *out)
 #endif
 	out->blank = false;
 	describe(&model, out);
+	if (req->action == NFC_EDIT && old_tare != out->empty_g) nfc_weight_invalidated();
 	return 0;
 }
 
@@ -278,16 +286,16 @@ void nfc_quiet_end(void)
 
 int nfc_execute(const struct nfc_request *request, struct nfc_result *out)
 {
-	bool replacing = request->action == NFC_REPLACE;
-	if (replacing) nfc_weight_lock();
+	bool weight_edit = request->action == NFC_REPLACE || request->action == NFC_EDIT;
+	if (weight_edit) nfc_weight_lock();
 	if (k_mutex_lock(&reader_mutex, K_MSEC(300))) {
-		if (replacing) nfc_weight_unlock();
+		if (weight_edit) nfc_weight_unlock();
 		*out = (struct nfc_result){.type = -1, .remaining_g = -1, .full_g = -1, .empty_g = -1};
 		return -EBUSY;
 	}
 	int rc = execute_locked(request, out);
 	k_mutex_unlock(&reader_mutex);
-	if (replacing) nfc_weight_unlock();
+	if (weight_edit) nfc_weight_unlock();
 	return rc;
 }
 

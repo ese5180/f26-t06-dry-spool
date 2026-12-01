@@ -61,6 +61,28 @@ ZTEST(provision, test_new_spool_metadata_and_weight_share_one_commit)
  zassert_equal(nfc_execute(&q,&r),-ESTALE); zassert_equal(commits,1);
  q.action=NFC_SCAN; zassert_ok(nfc_execute(&q,&r)); zassert_equal(r.remaining_g,1000);
 }
+ZTEST(provision, test_tare_edit_guards_automatic_writes_and_preserves_tag_mass)
+{
+	struct nfc_result result;
+	struct nfc_request setup = request();
+	zassert_ok(nfc_execute(&setup, &result));
+	struct nfc_edit tare = {.key=SPOOL_EMPTY, .number=200};
+	struct nfc_request edit = {.action=NFC_EDIT, .expected_uid=uid, .edits=&tare, .count=1};
+	zassert_ok(nfc_execute(&edit, &result));
+	zassert_equal(result.empty_g, 200);
+	struct nfc_request stale = {.action=NFC_REMAINING, .expected_uid=uid,
+		.remaining_g=620, .expected_remaining_g=1000, .expected_full_g=1000,
+		.check_tare=true, .expected_empty_g=-1};
+	zassert_equal(nfc_execute(&stale, &result), -ESTALE);
+	zassert_equal(commits, 2);
+	stale.expected_empty_g = 200;
+	zassert_ok(nfc_execute(&stale, &result));
+	tare.clear_empty = true;
+	zassert_ok(nfc_execute(&edit, &result));
+	zassert_equal(result.empty_g, -1);
+	zassert_equal(result.remaining_g, 620);
+	zassert_equal(result.full_g, 1000);
+}
 ZTEST(provision, test_invalid_mass_or_wrong_uid_never_writes)
 {
  struct nfc_request q=request(); struct nfc_result r;

@@ -109,29 +109,30 @@ ZTEST(ntag, test_resume_only_matching_blank_format)
 ZTEST(ntag, test_weight_mount_hysteresis)
 {
 	struct mount_state state = {0};
-	zassert_equal(mount_observe(&state, true, 820, 0), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 820, 0), MOUNT_SCAN);
 	zassert_equal(mount_observe(&state, true, 822, 2000), MOUNT_NONE);
-	zassert_equal(mount_observe(&state, true, 819, 4000), MOUNT_SCAN);
+	zassert_equal(mount_observe(&state, true, 819, 4000), MOUNT_NONE);
 	state.identified = true;
 	for (int i = 0; i < 5; ++i) {
 		zassert_equal(mount_observe(&state, true, 815 - i, 6000 + i * 2000), MOUNT_NONE);
 	}
-	zassert_equal(mount_observe(&state, true, 4, 16000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 4, 16000), MOUNT_REMOVED);
 	zassert_equal(mount_observe(&state, false, 0, 18000), MOUNT_NONE);
 	zassert_equal(mount_observe(&state, true, 2, 20000), MOUNT_NONE);
 	zassert_equal(mount_observe(&state, true, 4, 22000), MOUNT_NONE);
-	zassert_equal(mount_observe(&state, true, 2, 24000), MOUNT_REMOVED);
-	zassert_equal(mount_observe(&state, true, 705, 26000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 2, 24000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 705, 26000), MOUNT_SCAN);
 	zassert_equal(mount_observe(&state, true, 703, 28000), MOUNT_NONE);
-	zassert_equal(mount_observe(&state, true, 704, 30000), MOUNT_SCAN);
+	zassert_equal(mount_observe(&state, true, 704, 30000), MOUNT_NONE);
 }
 
 ZTEST(ntag, test_unread_spool_retries_until_identified_or_removed)
 {
 	struct mount_state state = {0};
-	mount_observe(&state, true, 800, 0);
+	zassert_equal(mount_observe(&state, true, 79, 0), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 80, 10), MOUNT_SCAN);
 	mount_observe(&state, true, 800, 2000);
-	zassert_equal(mount_observe(&state, true, 800, 4000), MOUNT_SCAN);
+	zassert_equal(mount_observe(&state, true, 800, 4000), MOUNT_NONE);
 	zassert_true(mount_should_scan(&state, 4000));
 	zassert_true(mount_should_scan(&state, 4010));
 	zassert_false(mount_should_scan(&state, 10001)); /* Scale stopped reporting. */
@@ -142,13 +143,13 @@ ZTEST(ntag, test_unread_spool_retries_until_identified_or_removed)
 	state.identified = true;
 	zassert_false(mount_should_scan(&state, 3604100));
 	zassert_equal(mount_observe(&state, true, 790, 3610000), MOUNT_NONE);
-	zassert_equal(mount_observe(&state, true, 3, 3612000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 3, 3612000), MOUNT_REMOVED);
 	zassert_equal(mount_observe(&state, true, 2, 3614000), MOUNT_NONE);
-	zassert_equal(mount_observe(&state, true, 2, 3616000), MOUNT_REMOVED);
+	zassert_equal(mount_observe(&state, true, 2, 3616000), MOUNT_NONE);
 	zassert_equal(mount_observe(&state, true, 0, 3630000), MOUNT_NONE);
-	mount_observe(&state, true, 800, 3632000);
+	zassert_equal(mount_observe(&state, true, 800, 3632000), MOUNT_SCAN);
 	mount_observe(&state, true, 800, 3634000);
-	zassert_equal(mount_observe(&state, true, 800, 3636000), MOUNT_SCAN);
+	zassert_equal(mount_observe(&state, true, 800, 3636000), MOUNT_NONE);
 	zassert_false(state.identified);
 	zassert_equal(mount_observe(&state, false, 800, 3640000), MOUNT_NONE);
 	zassert_false(mount_should_scan(&state, 3640000));
@@ -156,10 +157,10 @@ ZTEST(ntag, test_unread_spool_retries_until_identified_or_removed)
 	zassert_false(mount_should_scan(&state, 3642000));
 	zassert_equal(mount_observe(&state, true, 35, 3644000), MOUNT_NONE);
 	zassert_true(mount_should_scan(&state, 3644000));
-	zassert_equal(mount_observe(&state, true, 0, 3650000), MOUNT_NONE);
+	zassert_equal(mount_observe(&state, true, 0, 3650000), MOUNT_REMOVED);
 	zassert_false(mount_should_scan(&state, 3650000));
 	zassert_equal(mount_observe(&state, true, 0, 3652000), MOUNT_NONE);
-	zassert_equal(mount_observe(&state, true, 0, 3654000), MOUNT_REMOVED);
+	zassert_equal(mount_observe(&state, true, 0, 3654000), MOUNT_NONE);
 	zassert_equal(mount_observe(&state, true, 0, 3660000), MOUNT_NONE);
 }
 
@@ -203,6 +204,14 @@ ZTEST(ntag, test_profile_edits_preserve_measured_weight_and_validate_ranges)
 	zassert_equal(spool_set_number(&tag, SPOOL_NOMINAL, 500), -ERANGE);
 	zassert_ok(spool_get_remaining(&tag, &remaining));
 	zassert_true(remaining == 620);
+	zassert_ok(spool_clear_empty(&tag));
+	zassert_ok(spool_clear_empty(&tag));
+	zassert_equal(spool_tag_number(tag.main, SPOOL_EMPTY, &remaining), -ENOENT);
+	zassert_ok(spool_get_remaining(&tag, &remaining));
+	zassert_true(remaining == 620);
+	zassert_ok(spool_set_number(&tag, SPOOL_EMPTY, 0));
+	zassert_ok(spool_tag_number(tag.main, SPOOL_EMPTY, &remaining));
+	zassert_true(remaining == 0);
 	zassert_ok(spool_set_number(&tag, SPOOL_NOZZLE_MIN, 235));
 	zassert_ok(spool_set_number(&tag, SPOOL_NOZZLE_MAX, 245));
 	zassert_ok(spool_validate_temperatures(&tag));
@@ -210,25 +219,18 @@ ZTEST(ntag, test_profile_edits_preserve_measured_weight_and_validate_ranges)
 	zassert_equal(spool_validate_temperatures(&tag), -ERANGE);
 }
 
-ZTEST(ntag, test_empty_requires_three_fresh_successes)
+ZTEST(ntag, test_one_valid_empty_observation_releases_spool)
 {
- struct mount_state s={0};
- mount_observe(&s,true,0,0); mount_observe(&s,true,0,2000);
- zassert_false(s.empty);
- mount_observe(&s,false,0,4000); /* I/O failure breaks confirmation. */
- mount_observe(&s,true,0,6000); mount_observe(&s,true,0,8000);
- zassert_false(s.empty);
- mount_observe(&s,true,0,8100); zassert_false(s.empty); /* repeated fast reads */
- mount_observe(&s,true,0,16000); zassert_false(s.empty); /* stale gap resets */
- mount_observe(&s,true,0,18000); mount_observe(&s,true,0,20000);
- zassert_true(s.empty);
- mount_observe(&s,true,800,22000); zassert_false(s.empty);
- mount_observe(&s,true,800,24000);
- zassert_equal(mount_observe(&s,true,800,26000),MOUNT_SCAN);
- mount_observe(&s,true,0,28000); zassert_true(s.mounted);
- mount_observe(&s,true,800,30000); /* A brief lift must not unbind. */
- mount_observe(&s,true,0,32000); mount_observe(&s,true,0,34000);
- zassert_true(s.mounted);
- zassert_equal(mount_observe(&s,true,0,36000),MOUNT_REMOVED);
- zassert_true(s.empty); zassert_false(s.mounted);
+	struct mount_state s = {0};
+	zassert_equal(mount_observe(&s, true, 80, 0), MOUNT_SCAN);
+	zassert_equal(mount_observe(&s, false, 0, 1000), MOUNT_NONE);
+	zassert_equal(mount_observe(&s, true, -1, 2000), MOUNT_NONE);
+	zassert_equal(mount_observe(&s, true, 21, 3000), MOUNT_NONE);
+	zassert_true(s.mounted);
+	zassert_equal(mount_observe(&s, true, 20, 4000), MOUNT_REMOVED);
+	zassert_true(s.empty);
+	zassert_false(s.mounted);
+	zassert_equal(mount_observe(&s, true, 0, 5000), MOUNT_NONE);
+	zassert_equal(mount_observe(&s, true, 80, 6000), MOUNT_SCAN);
+	zassert_false(s.empty);
 }

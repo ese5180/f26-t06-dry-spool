@@ -57,7 +57,8 @@ static int parse_write(const cJSON *cmd, struct nfc_edit edits[4 + ARRAY_SIZE(sp
 			return -ERANGE;
 		}
 		edits[(*count)++] = (struct nfc_edit){.key = specs[i].key,
-						     .number = field->valuedouble};
+						     .number = field->valuedouble,
+			.clear_empty = specs[i].key == SPOOL_EMPTY && field->valuedouble == -1};
 	}
 	return 0;
 }
@@ -88,9 +89,11 @@ void nfc_shadow_command(const cJSON *cmd)
 		command_error = -ETIMEDOUT;
 		return;
 	}
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
  if (!strcmp(op,"change")) {
   nfc_begin_spool_change(); command_error=0; return;
  }
+#endif
  struct nfc_request q = {.action = NFC_SCAN};
 	struct nfc_edit edits[4 + ARRAY_SIZE(specs)];
 	uint8_t rgb[3], uid[7];
@@ -103,6 +106,12 @@ void nfc_shadow_command(const cJSON *cmd)
 			return;
 		}
 		q.expected_uid = uid;
+#ifdef CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER
+		if (!strcmp(op,"sync")) {
+			command_error = nfc_sync_weight(uid, &command_result);
+			return;
+		}
+#endif
 		if (!strcmp(op, "init")) {
 			q.action = NFC_INITIALIZE;
 		} else if (!strcmp(op, "write") || !strcmp(op, "provision") || !strcmp(op, "replace")) {
@@ -140,6 +149,8 @@ static const char *outcome(int error)
 		return "ok";
 	case -ENODEV:
 		return "absent";
+	case -EAGAIN:
+		return "unstable";
 	case -ERANGE:
 		return "range";
 	case -ESTALE:
@@ -179,7 +190,7 @@ int nfc_shadow_report(void)
 	if (r.selected) reset_pending = weight_baseline_load(r.uid, &baseline) == -EINPROGRESS;
 #endif
 	bool data = rev && !error && r.formatted;
-	bool ok = state && cJSON_AddNumberToObject(state, "api", IS_ENABLED(CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER) ? 4 : 3) &&
+	bool ok = state && cJSON_AddNumberToObject(state, "api", IS_ENABLED(CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER) ? 6 : 3) &&
 		  cJSON_AddBoolToObject(state, "resetPending", reset_pending) &&
 		  cJSON_AddStringToObject(state, "state",
 					  !rev      ? "idle"

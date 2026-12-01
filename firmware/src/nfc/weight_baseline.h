@@ -17,6 +17,7 @@ int weight_baseline_create(struct weight_baseline *b, const uint8_t uid[7],
 bool weight_baseline_matches(const struct weight_baseline *b, const uint8_t uid[7],
 			     int remaining, int full, const struct profile *p);
 int weight_baseline_remaining(const struct weight_baseline *b, int gross);
+int spool_remaining(const struct weight_baseline *baseline, int gross_g, int empty_g);
 int weight_baseline_load(const uint8_t uid[7], struct weight_baseline *b);
 int weight_baseline_reset_begin(const uint8_t uid[7]);
 int weight_baseline_reset_finish(const uint8_t uid[7]);

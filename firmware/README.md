@@ -12,23 +12,23 @@ Each fully provisioned MVP box runs a connected build and joins Wi-Fi directly. 
 
 The local loop in [main.c](src/main.c) reads the sensors and publishes a sample. A [dedicated fan worker](src/control/fan_worker.c) applies the GPIO output when humidity changes or a command arrives. Each channel carries its own validity flag, so a scale error leaves humidity control available.
 
-| Feature | Implementation |
-| --- | --- |
-| Temperature and relative humidity | [BME280 sensor](src/sensors/bme280.c) |
-| NFC spool identity, material and remaining weight | [Independent reader and optional scale trigger](../docs/ntag215.md) |
-| Load cell sampling | [NAU7802 ADC](src/sensors/nau7802.c) |
-| Humidity thresholds and fan output | [Fan hysteresis](src/control/fan.h) and [GPIO driver](src/control/fan.c) |
-| Tare, calibration and conversion to net grams | [Calibration](src/spool/calibration.c) |
-| Serial commands and saved spool settings | [Shell commands](src/shell/commands.c) and [persistent profile](src/spool/profile.c) |
-| Wi-Fi link and nRF Cloud session | [Connection and retry loop](src/cloud/cloud.c) |
-| Measurement uploads | [Telemetry sender](src/cloud/telemetry.c), [CoAP/MQTT transport](src/cloud/transport.c) and [latest sensor sample](src/readings.c) |
-| Trial image confirmation after an update | [Local health check and confirmation](src/ota/trial_image.c) |
-| Dashboard fan commands and acknowledgements | [Device shadow](src/cloud/box_shadow.c) |
-| OTA download events and reboot | [Memfault update callback](src/ota/memfault_update.c) and [delayed reboot](src/ota/update_reboot.c) |
-| Memfault heartbeat measurements | [Metric definitions](src/diagnostics/memfault_metrics_heartbeat_config.def) |
-| Optional DK buttons for diagnostics and OTA checks | [Button actions](src/diagnostics/memfault_buttons.c) |
-| Phone dashboard and account-owned devices | [Box cards and controls](../mobile/app/dashboard.js) and [device inventory and command routing](../mobile/lib/cloud.mjs) |
-| Firmware image storage | [MCUboot primary and download slots](boards/mcuboot-image-slots.dtsi) |
+| Feature                                            | Implementation                                                                                                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Temperature and relative humidity                  | [BME280 sensor](src/sensors/bme280.c)                                                                                            |
+| NFC spool identity, material and remaining weight  | [Independent reader and optional scale trigger](../docs/ntag215.md)                                                              |
+| Load cell sampling                                 | [NAU7802 ADC](src/sensors/nau7802.c)                                                                                             |
+| Humidity thresholds and fan output                 | [Fan hysteresis](src/control/fan.h) and [GPIO driver](src/control/fan.c)                                                          |
+| Tare, calibration and conversion to net grams      | [Calibration](src/spool/calibration.c)                                                                                           |
+| Serial commands and saved spool settings           | [Shell commands](src/shell/commands.c) and [persistent profile](src/spool/profile.c)                                              |
+| Wi-Fi link and nRF Cloud session                   | [Connection and retry loop](src/cloud/cloud.c)                                                                                   |
+| Measurement uploads                                | [Telemetry sender](src/cloud/telemetry.c), [CoAP/MQTT transport](src/cloud/transport.c) and [latest sensor sample](src/readings.c) |
+| Trial image confirmation after an update           | [Local health check and confirmation](src/ota/trial_image.c)                                                                     |
+| Dashboard fan commands and acknowledgements        | [Device shadow](src/cloud/box_shadow.c)                                                                                          |
+| OTA download events and reboot                     | [Memfault update callback](src/ota/memfault_update.c) and [delayed reboot](src/ota/update_reboot.c)                               |
+| Memfault heartbeat measurements                    | [Metric definitions](src/diagnostics/memfault_metrics_heartbeat_config.def)                                                      |
+| Optional DK buttons for diagnostics and OTA checks | [Button actions](src/diagnostics/memfault_buttons.c)                                                                             |
+| Phone dashboard and account-owned devices          | [Box cards and controls](../mobile/app/dashboard.js) and [device inventory and command routing](../mobile/lib/cloud.mjs)          |
+| Firmware image storage                             | [MCUboot primary and download slots](boards/mcuboot-image-slots.dtsi)                                                            |
 
 Both builds use the board pin routing in [dryspool-peripherals.dtsi](boards/dryspool-peripherals.dtsi) and the shared
 defaults in [prj.conf](prj.conf). The connected sysbuild also loads the
@@ -42,10 +42,10 @@ Memfault release identifiers are `dryspool-wifi-box` (software type) and
 
 Disconnect power before wiring. The DK uses **1.8 V GPIO** by default. Power the two sensor breakouts from a regulated 3.3 V supply and connect their ground to the DK ground. Use a bidirectional level shifter designed for open-drain I²C, with its low side referenced to 1.8 V and its high side to 3.3 V. Do not connect an I²C bus pulled up to 3.3 V directly to the DK’s default GPIO. [Nordic hardware guide](https://docs.nordicsemi.com/r/bundle/ug_nrf7002_dk/page/ug/nrf7002_dk/intro.html)
 
-| DK pins | Connection |
-| --- | --- |
-| D14 / P1.02 (SDA), D15 / P1.03 (SCL) | Connect both the NAU7802 (0x2A) and the BME280 on the sensor side of the level shifter. The firmware accepts BME280 address 0x76 or 0x77 and uses 0x76 when both are present. |
-| A0 / P0.04 (digital output) | Connect directly through 560 ohms to the 2N3904 base, bypassing the TXS0108E. Both firmware builds configure S0H1 (standard-drive LOW, high-drive HIGH), retaining 1.8 V logic and initializing the output LOW. Connect the 2N3904 emitter to ground and its collector through 220 ohms to the 2N2907A base. Connect 10 kohms between the 2N2907A base and emitter; connect that emitter to external +5 V and its collector to the fan positive lead. Connect the fan negative lead, external supply negative, and DK ground together. GPIO supplies the control signal only. |
+| DK pins                              | Connection                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D14 / P1.02 (SDA), D15 / P1.03 (SCL) | Connect both the NAU7802 (0x2A) and the BME280 on the sensor side of the level shifter. The firmware accepts BME280 address 0x76 or 0x77 and uses 0x76 when both are present.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| A0 / P0.04 (digital output)          | Connect directly through 560 ohms to the 2N3904 base, bypassing the TXS0108E. Both firmware builds configure S0H1 (standard-drive LOW, high-drive HIGH), retaining 1.8 V logic and initializing the output LOW. Connect the 2N3904 emitter to ground and its collector through 220 ohms to the 2N2907A base. Connect 10 kohms between the 2N2907A base and emitter; connect that emitter to external +5 V and its collector to the fan positive lead. Connect the fan negative lead, external supply negative, and DK ground together. GPIO supplies the control signal only. |
 
 Connect two four-wire load cells to the same NAU7802: share E+/E− excitation, connect the first signal pair to A+/A−, and the second signal pair to B+/B−. On the Adafruit cells, red is E+, black E−, green signal + and white signal −. Use secure splices if the E terminals cannot clamp two wires. Do not parallel the signal pairs. The JST/I²C wiring is unchanged; the ADC still has one address, 0x2A.
 
@@ -174,14 +174,14 @@ wifi cred auto_connect
 
 After clock sync and cloud connection, new samples and fan results wake shadow reporting. CoAP also checks for desired changes on a timed path. MQTT receives desired deltas through its subscription and requests the full desired state when needed. Sensor history uploads run every 60 seconds by default. Reports include valid measurements; raw A/B counts are available before calibration. During an outage the board keeps the latest sample in RAM and resumes with fresh readings after reconnecting.
 
-| Message appId | Value |
-| --- | --- |
-| `DRYSPOOL_TEMPERATURE_C` | BME280 temperature in °C |
-| `DRYSPOOL_HUMIDITY_PCT` | Relative humidity in % RH |
-| `DRYSPOOL_LOAD_CELL_A_COUNTS` | Channel A signed ADC counts, averaged over five conversions |
-| `DRYSPOOL_LOAD_CELL_B_COUNTS` | Channel B signed ADC counts, averaged over five conversions |
-| `DRYSPOOL_FILAMENT_G` | Ordinary weighing uses calibrated gross minus empty-spool mass. In the NFC weight-trigger profile, remaining mass uses the identified spool’s saved baseline plus the change in calibrated gross mass. |
-| `DRYSPOOL_DEHUMIDIFIER_ON` | Fan GPIO command: 1 on, 0 off |
+| Message appId                   | Value                                                                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DRYSPOOL_TEMPERATURE_C`      | BME280 temperature in °C                                                                                                                                                                               |
+| `DRYSPOOL_HUMIDITY_PCT`       | Relative humidity in % RH                                                                                                                                                                               |
+| `DRYSPOOL_LOAD_CELL_A_COUNTS` | Channel A signed ADC counts, averaged over five conversions                                                                                                                                             |
+| `DRYSPOOL_LOAD_CELL_B_COUNTS` | Channel B signed ADC counts, averaged over five conversions                                                                                                                                             |
+| `DRYSPOOL_FILAMENT_G`         | Ordinary weighing uses calibrated gross minus empty-spool mass. In the NFC weight-trigger profile, remaining mass uses the identified spool’s saved baseline plus the change in calibrated gross mass. |
+| `DRYSPOOL_DEHUMIDIFIER_ON`    | Fan GPIO command: 1 on, 0 off                                                                                                                                                                           |
 
 ## Memory budget
 
@@ -218,10 +218,10 @@ Measured on 2026-11-29 with NCS v3.4.0, `nrf7002dk/nrf5340/cpuapp/ns`,
 sysbuild and `local.conf;config/nfc.conf;config/nfc-scale.conf` plus
 `config/nfc.overlay` (fan S0H1 drive retained):
 
-| Application region | Before | After | Change |
-| --- | ---: | ---: | ---: |
-| Flash (778,090 bytes available) | 754,000 | 754,016 | +16 bytes |
-| RAM (409,600 bytes available) | 386,888 | 386,120 | -768 bytes |
+| Application region              |  Before |   After |     Change |
+| ------------------------------- | ------: | ------: | ---------: |
+| Flash (778,090 bytes available) | 754,000 | 754,016 |  +16 bytes |
+| RAM (409,600 bytes available)   | 386,888 | 386,120 | -768 bytes |
 
 These are linker allocations, not measured runtime high-water marks.
 The signed application and DFU archive build successfully; all six host test
@@ -321,7 +321,6 @@ The original hardware-I2C diagnostic image is used after the comparison.
   `/tmp/dryspool-i2c/replacement-bme-id.log`. Earlier A/B logs are
   `ab-current-before.log`, `ab-pre-high-runtime.log`, and
   `ab-current-restored.log` in the same directory.
-
 - Replacement DK test: user connected the same model DK, J-Link
   `1050794921`, UART `/dev/cu.usbmodem0010507949213`. Its existing DrySpool
   application reported -19 and lacked the I2C shell. Programmed the current
@@ -500,9 +499,17 @@ unchanged. Do not infer a wiring fix or change calibration from this run.
 
 ### NFC remaining mass from a fixed first-weight baseline
 
-The NFC weight-trigger build no longer requires a known empty-spool mass.
-After mounting and three stable valid observations, it reads the tag's
-initial remaining mass and records the current platform-tared total mass.
+With firmware 0.2.4+0, a confirmed spool with an empty weight on its tag
+uses calibrated gross mass minus empty spool mass. This works without a
+previously saved remaining value. A negative result suppresses live weight
+and writes. A missing full/nominal capacity or a net mass over capacity
+still permits live weighing but prevents a remaining-mass write.
+The Filament card separates the tag's last stored value from the live scale.
+Use **Save & write to tag** to apply a changed tare.
+Clearing the tare on the tag selects the fixed-baseline method below.
+
+For a spool without a known tare, the box reads the tag's initial remaining mass on identification.
+It binds that value to a stable platform-tared total after three valid weight observations.
 Thereafter:
 
 `remaining = initial_tag_remaining + current_total - initial_total`
@@ -528,10 +535,10 @@ Automatic updates require three stable observations (within 3 g), no older
 than six seconds. While a load is present, the worker keeps polling NFC
 (100 ms between successful checks, 8 ms after no-tag results; RF transaction
 time is additional). A tag returning after lost contact triggers an update
-without waiting five minutes, including between scale samples, when the
+without waiting for the periodic check, including between scale samples, when the
 remaining mass changed by at least 3 g. Smaller differences are ignored to
 avoid writing measurement noise on every rotation. A tag held continuously
-in range retains the five-minute / 10 g fallback. Failed write attempts have
+in range can update after 60 seconds for a difference of at least 2 g on 0.2.9. Binding with a known tare reconciles even a 1 g discrepancy once stable. Failed write attempts have
 a one-second minimum retry interval. UID and prior remaining/capacity are
 checked again before write; per-page read-back verification is retained.
 Invalid weight resets stability. Lost contact clears the live estimate;
@@ -652,7 +659,6 @@ Use the same DK for the online and offline checks:
    ```powershell
    nrfutil toolchain-manager launch --ncs-version v3.4.0 -- powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\firmware\scripts\build_ota_demo.ps1 -BuildDir C:\ncs\tmp\demo-build-022 -OutputDir D:\DrySpool-OTA
    ```
-
 3. In nRF Cloud create the release for the exact version printed by the script. Upload `zephyr.signed.bin` as the OTA payload and the matching `zephyr.elf` as symbols from that version's output folder. Use the software type and hardware version reported by the test DK. Check its actual cohort membership. Activate the release for the one-box cohort immediately before clicking the button; the existing periodic firmware check can also start an assigned release.
 4. In the box detail view click **Check & install update**, then **Confirm update**. Keep the box powered. Watch for download, reboot and a fresh report of the new version. Wait for the UART image-confirmation message before resetting the board. After another reset, show the new version and a fresh sensor reading. A clean `up_to_date` result demonstrates a working release check; a version change that survives reset demonstrates an installation.
 
@@ -666,7 +672,6 @@ Use the same DK for the online and offline checks:
      -k firmware/keys/dryspool-signing.pem \
      build-wifi-box/firmware/zephyr/zephyr.signed.bin
    ```
-
 3. In the target cloud project, upload `build-wifi-box/firmware/zephyr/zephyr.signed.bin` as the release payload and `build-wifi-box/firmware/zephyr/zephyr.elf` from the same build for debug symbols. Create the N+1 release with the software and hardware identifiers reported by the test DK, then deploy it to a cohort containing only that board. A, B and C use the same software type `dryspool-wifi-box` and hardware type `nrf7002dk-rev1`. Check cohort membership by serial before activation. [Release upload commands](../docs/TEAM_SETUP_AND_DEMO.md#6-publish-a-new-fota-release)
 4. The device checks for updates periodically. For a manual check, run `mflt get_latest_url` in the UART shell, then `mflt get_latest_release` to download the available release. Watch the HTTPS download, reboot, MCUboot image validation, and application startup. Record the confirmation log. The trial image confirms once settings load, the BME280 readings and both A/B raw NAU7802 readings are valid, and the fan GPIO command succeeds. Confirmation works offline and before scale calibration. If the image is still unconfirmed at the next reset, MCUboot rolls back.
 5. Run `mflt get_device_info` to confirm N+1. Reboot once more, check that the version and calibration persist, and compare the live serial readings with cloud telemetry.
@@ -682,7 +687,6 @@ Then initialized a separately supplied blank UID `04fdf11a6f6180` through Set up
 Limitation: the 90 s boot capture had 16 valid scale pairs / 3 failures, the 90 s reset capture 19 / 2, and the 60 s initialization capture 11 / 2. BME reads had no failures in these captures. Scale failures included channel A I/O error -5, and the webpage intermittently showed No reading. Tag workflows and stored-data preservation passed; continuous sampling reliability and assembled-system weight accuracy are not signed off by these tests. Evidence is under /tmp/dryspool-push-validation/api4-* and before/after-*-settings.hex; flash dumps may contain sensitive settings and must not be published.
 
 Follow-up local sampling on 2026-11-30: a three-minute capture recorded 34 complete A/B pairs, three failures during A sampling and three during B sampling. All six failures were I2C reads of the NAU7802 status register 0x00 returning -5; BME had 40 successful reads and no failures. Earlier captures also recorded an ADC data-register transfer failure. These are local register-transaction failures, not evidence that a valid reading was lost on the cloud path or that one load cell alone is faulty. The driver samples A before B and skips B when A fails, so failure counts are not independent per-channel reliability measurements. Inspect the shared I2C path, level conversion and supply/ground; the physical root cause is not confirmed. No firmware, calibration, platform-zero or tag configuration was changed during these captures.
-
 
 ### RF quiet windows and dated weight history (2026-11-30, local changes)
 
@@ -723,14 +727,13 @@ hardware root cause or long-term reliability. Real NFC read failures remain.
 Evidence: /tmp/dryspool-push-validation/quiet-firmware-no-probes-300s-20261130-141221.json
 No git push was performed.
 
-
 ### Retained spool identity and web humidity settings (2026-11-30, local changes)
 
 A confirmed UID now remains bound across temporary NFC contact loss. Valid ADC
 samples continue to update remaining weight using that UID's saved baseline.
 A different UID immediately suspends the previous live result and must be seen
 twice before switching. A valid observed gross weight at or below 20 g releases
-the binding; mounting still requires stable loaded readings. Invalid ADC samples
+the binding on the first complete A/B sample (0.2.8+); discovery starts on the first valid gross reading of at least 80 g. Binding API v2 reports material and color after two matching UID reads; live net grams require three stable loaded readings. A newly confirmed tag may wake up to three full scale measurements early while waiting for the initial stable value. Invalid ADC samples
 do not imply unloading. Reboot requires identification again. Change spool only
 releases the RAM binding and requires unloading before re-identification; it does
 not erase calibration or saved NFC baselines. NFC writes require current contact
@@ -960,3 +963,9 @@ appended pending/confirmed weight-write tracking records; their fixed anchors
 and A/B calibration were unchanged. No tare, recalibration, reset-spool or manual
 NFC write command was issued. Private backups and filtered runtime evidence are
 local under `/tmp/dryspool-mqtt-fix`; flash backups must never be committed.
+
+### Material-aware fan and manual weight sync (0.2.5+0)
+
+Auto selects on/off thresholds of 30/25% RH for PLA, ABS and ASA, or 20/15% for PETG, TPU, PC and PVA. Unknown materials use the box fallback of 40/30%. Enabling custom thresholds overrides the material until the user switches back. The settings migration keeps previously stored thresholds available for opt-in. Forced On and Off retain their existing behavior.
+
+NFC API v6 accepts a UID-scoped weight sync. The device reads its stable calibrated gross measurement, subtracts the current tag's verified empty-spool weight and verifies the updated remainder. The browser supplies the UID only. Leave the tag in range while syncing. Firmware reports humidity policy API v2 independently of NFC.

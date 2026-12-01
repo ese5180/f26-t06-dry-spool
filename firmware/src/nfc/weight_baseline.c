@@ -55,3 +55,10 @@ int weight_baseline_remaining(const struct weight_baseline *b, int gross)
 	if (remaining < 0 || remaining > b->full_g + 10) return -ERANGE;
 	return remaining > b->full_g ? b->full_g : remaining;
 }
+
+int spool_remaining(const struct weight_baseline *baseline, int gross_g, int empty_g)
+{
+	if (empty_g < 0) return weight_baseline_remaining(baseline, gross_g);
+	if (gross_g < empty_g || gross_g > 5000) return -ERANGE;
+	return gross_g - empty_g;
+}

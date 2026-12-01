@@ -6,6 +6,7 @@
 #include <cJSON.h>
 #include "nfc/scale_adapter.h"
 static struct nfc_binding_status binding={.empty=true};
+void nfc_manual_material(uint32_t mount_id, int material) { (void)mount_id; (void)material; }
 void nfc_get_binding_status(struct nfc_binding_status *out) { *out=binding; }
 static int64_t uptime = 1000;
 static struct dryspool_sample snapshot = {.uptime_ms=1000,.env_valid=true,.fan_valid=true};
@@ -63,14 +64,33 @@ int main(void)
   assert(strstr(report,"\"grams_valid\":false"));
   assert(strstr(report,"\"last_weight_g\":989"));
   assert(strstr(report,"\"last_weight_ms\":100900"));
-  root=cJSON_Parse("{\"config\":{\"humidity\":{\"off\":35,\"on\":45,\"request\":91,\"expires\":140}}}");
+  assert(strstr(report,"\"tag_saved_g\":-1"));
+  binding=(struct nfc_binding_status){.identified=true, .material_code=2, .color="#4466aa",
+                                      .uid={4,1,2,3,4,5,6}};
+  dryspool_shadow_sync();
+  assert(strstr(report,"\"binding_api\":2"));
+  assert(strstr(report,"\"identified\":true"));
+  assert(strstr(report,"\"tag_color\":\"#4466aa\""));
+  assert(strstr(report,"\"tag_material\":1"));
+  assert(strstr(report,"\"bound_uid\":\"04010203040506\""));
+  assert(strstr(report,"\"spool_bound\":false"));
+  assert(strstr(report,"\"grams_valid\":false"));
+  binding=(struct nfc_binding_status){.bound=true,.tag_remaining_g=620,.nominal_g=1000,.empty_g=200};
+  snapshot.grams_valid=true; snapshot.filament_g=570;
+  dryspool_shadow_sync();
+  assert(strstr(report,"\"tag_saved_g\":620"));
+  assert(strstr(report,"\"bound_nominal_g\":1000"));
+  assert(strstr(report,"\"bound_empty_g\":200"));
+  assert(strstr(report,"\"filament_g\":570"));
+  root=cJSON_Parse("{\"config\":{\"humidity\":{\"custom\":true,\"off\":35,\"on\":45,\"request\":91,\"expires\":140}}}");
   dryspool_shadow_command(root,false,false); assert(saves==0);
   dryspool_shadow_sync(); assert(saves==1 && stored.rh_off==35 && stored.rh_on==45 && wakes==1);
+  assert(stored.custom_rh==1 && strstr(report,"\"rh_source\":\"custom\""));
   assert(strstr(report,"\"humidity_request\":91")); assert(strstr(report,"\"humidity_error\":0"));
   dryspool_shadow_command(root,false,false); dryspool_shadow_sync(); assert(saves==1); cJSON_Delete(root);
-  root=cJSON_Parse("{\"config\":{\"humidity\":{\"off\":60,\"on\":50,\"request\":92,\"expires\":140}}}");
+  root=cJSON_Parse("{\"config\":{\"humidity\":{\"custom\":true,\"off\":60,\"on\":50,\"request\":92,\"expires\":140}}}");
   dryspool_shadow_command(root,false,false); dryspool_shadow_sync(); assert(saves==1); cJSON_Delete(root);
-  root=cJSON_Parse("{\"config\":{\"humidity\":{\"off\":20,\"on\":30,\"request\":93,\"expires\":140}}}");
+  root=cJSON_Parse("{\"config\":{\"humidity\":{\"custom\":true,\"off\":20,\"on\":30,\"request\":93,\"expires\":140}}}");
   save_error=-5; dryspool_shadow_command(root,false,false); dryspool_shadow_sync();
   assert(stored.rh_off==35 && stored.rh_on==45); assert(strstr(report,"\"humidity_error\":-5")); cJSON_Delete(root);
   const char *commands[]={

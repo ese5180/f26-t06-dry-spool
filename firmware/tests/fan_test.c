@@ -1,5 +1,7 @@
 #include <assert.h>
 #include "control/fan.h"
+#include "control/fan_limits.h"
+#include <string.h>
 
 int main(void)
 {
@@ -15,5 +17,11 @@ int main(void)
 	assert(!fan_mode_output(FAN_OFF, true, true, 80000, 30, 40));
 	assert(fan_mode_output(FAN_AUTO, false, true, 80000, 30, 40));
 	assert(!fan_mode_output(FAN_AUTO, true, true, 10000, 30, 40));
+	struct profile p={.rh_off=7,.rh_on=12};
+	struct fan_limits v=fan_limits_for(&p,1);
+	assert(v.on==20 && v.off==15 && !strcmp(v.source,"material"));
+	v=fan_limits_for(&p,0); assert(v.on==30 && v.off==25);
+	v=fan_limits_for(&p,-1); assert(v.on==40 && v.off==30);
+	p.custom_rh=1; v=fan_limits_for(&p,1); assert(v.on==12 && v.off==7);
 	return 0;
 }

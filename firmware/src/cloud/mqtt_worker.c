@@ -40,12 +40,12 @@ static struct net_mgmt_event_callback l4_cb;
 /* Shadow reports can cause the cloud to resend the same unacknowledged delta
  * (including expired commands). Fetch full desired only for a changed command,
  * otherwise response -> report -> delta creates an unbounded query loop. */
-static const char *const command_keys[] = {"fan", "nfc", "humidity", "fota"};
+static const char *const command_keys[] = {"fan", "nfc", "humidity", "fota", "filament"};
 static struct {
 	int request;
 	uint64_t partial_hash;
 	bool have_request, have_partial;
-} command_seen[4];
+} command_seen[sizeof(command_keys)/sizeof(command_keys[0])];
 
 static uint64_t hash_bytes(uint64_t hash, const void *data, size_t len)
 {
@@ -73,7 +73,7 @@ static bool desired_query_needed(const cJSON *root, bool full_state)
 {
 	const cJSON *cfg = cJSON_GetObjectItemCaseSensitive(root, "config");
 	bool changed = false;
-	for (unsigned i = 0; i < 4; ++i) {
+	for (unsigned i = 0; i < sizeof(command_keys)/sizeof(command_keys[0]); ++i) {
 		const cJSON *cmd = cJSON_GetObjectItemCaseSensitive(cfg, command_keys[i]);
 		if (!cmd) { continue; }
 		const cJSON *id = cJSON_GetObjectItemCaseSensitive(cmd, "request");

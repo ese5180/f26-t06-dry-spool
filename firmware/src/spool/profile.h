@@ -12,11 +12,12 @@ struct scale_calibration {
 	int32_t zero, span, reference_g, tared;
 };
 
-/* On-flash dryspool/v2 record. Preserve field order and widths. */
+/* The v2 prefix remains readable when a device upgrades to v3. */
 struct profile {
 	struct scale_calibration channel[SCALE_CHANNELS];
 	int32_t empty_g, low_g, rh_off, rh_on;
 	char spool[24];
+	int32_t custom_rh;
 };
 
 void profile_migrate_v1(const struct profile_v1 *old, struct profile *out);

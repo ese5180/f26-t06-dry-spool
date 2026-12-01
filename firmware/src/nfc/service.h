@@ -14,13 +14,15 @@ struct nfc_edit {
 	double number;
 	const void *bytes;
 	size_t length;
+	bool clear_empty;
 };
 struct nfc_request {
 	enum nfc_action action;
 	const uint8_t *expected_uid;
 	const struct nfc_edit *edits;
 	size_t count;
-	int remaining_g, expected_remaining_g, expected_full_g;
+	int remaining_g, expected_remaining_g, expected_full_g, expected_empty_g;
+	bool check_tare;
 };
 struct nfc_result {
 	uint8_t uid[7];
