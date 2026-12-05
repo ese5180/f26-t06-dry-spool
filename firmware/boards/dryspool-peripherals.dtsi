@@ -1,0 +1,32 @@
+#include <zephyr/dt-bindings/gpio/nordic-nrf-gpio.h>
+
+&arduino_i2c {
+	status = "disabled";
+};
+
+/* UARTE1 belongs to TF-M. Route TWIM2 to the Arduino SDA/SCL pins. */
+&i2c2 {
+	status = "okay";
+	pinctrl-0 = <&i2c1_default>;
+	pinctrl-1 = <&i2c1_sleep>;
+	pinctrl-names = "default", "sleep";
+
+	env_76: bme280@76 {
+		compatible = "bosch,bme280";
+		reg = <0x76>;
+	};
+	env_77: bme280@77 {
+		compatible = "bosch,bme280";
+		reg = <0x77>;
+	};
+	scale: adc@2a {
+		reg = <0x2a>;
+	};
+};
+
+/ {
+	zephyr,user {
+		/* A0 -> 560 ohm -> 2N3904 base: standard LOW, high-drive HIGH. */
+		fan-gpios = <&gpio0 4 (GPIO_ACTIVE_HIGH | NRF_GPIO_DRIVE_S0H1)>;
+	};
+};

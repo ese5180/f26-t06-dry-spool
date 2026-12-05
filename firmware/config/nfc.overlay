@@ -1,0 +1,9 @@
+/ {
+	zephyr,user {
+		nfc-cs-gpios = <&gpio1 12 GPIO_ACTIVE_LOW>;
+		nfc-mosi-gpios = <&gpio1 13 GPIO_ACTIVE_HIGH>;
+		nfc-miso-gpios = <&gpio1 14 GPIO_ACTIVE_HIGH>;
+		nfc-clk-gpios = <&gpio1 15 GPIO_ACTIVE_HIGH>;
+		nfc-irq-gpios = <&gpio0 5 GPIO_ACTIVE_HIGH>;
+	};
+};

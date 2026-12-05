@@ -1,0 +1,3 @@
+#pragma once
+#define NET_EVENT_L4_CONNECTED 1
+#define NET_EVENT_L4_DISCONNECTED 2

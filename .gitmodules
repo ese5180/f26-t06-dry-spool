@@ -1,0 +1,3 @@
+[submodule "firmware/vendor/st25rx00"]
+	path = firmware/vendor/st25rx00
+	url = https://github.com/CrabLabsLLC/ST25Rx00.git
