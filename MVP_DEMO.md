@@ -1,12 +1,18 @@
 # 3.11 MVP demo
 
-**Submission update:** The team has completed the live MVP demonstration to the TA. The walkthrough and bench evidence below are retained as engineering records; historical open checks do not describe the scheduling status of the live demonstration. See the root README for the submission summary.
+**Submission update:** We have completed our live MVP demonstration to the TA. This guide describes our current single-DK architecture and the requirements in the root README. The walkthrough is a repeatable operating guide; the historical bench results retain their original device IDs and measurements.
 
 DrySpool helps a printer user answer two questions before starting a job: “Is there enough filament?” and “How humid is this box?” Each MVP box holds one spool. Its two load cells support opposite sides of the same holder.
 
-## Two-unit demonstration
+## Single-DK, multiple-spool demonstration
 
-Use two physical nRF7002 DK boxes. Identify each by the device ID printed at boot, associate it with its Dashboard label, and check that its last-report timestamp advances. The cloud ID identifies the box, the NFC UID identifies the spool, and the J-Link serial selects the USB debugger. A virtual Dashboard box is useful for UI testing and does not count toward the two-unit requirement.
+We use **1 nRF7002 DK with an ST25R200 reader** and multiple spools, each carrying its own NTAG215 tag. One spool is mounted and weighed at a time. The cloud device ID identifies the box, the NFC UID identifies the spool, and the J-Link serial selects the USB debugger. Match the DK's boot identity to its Dashboard entry.
+
+The manual's separate requirement for at least two functional devices remains documented in the [submission summary](../README.md#mvp-demonstration-and-submission-status); multiple passive tags do not establish two devices performing those functions.
+
+### Historical bench evidence
+
+The following records include tests on different DKs over time. They do not describe two controllers in our current box.
 
 | Evidence | What it establishes |
 | --- | --- |
@@ -15,28 +21,34 @@ Use two physical nRF7002 DK boxes. Identify each by the device ID printed at boo
 | Connected firmware and hosted Dashboard | The team recorded physical fan start/stop, a blank NTAG215 setup and an existing-tag reset with read-back on one DK. A later sampling record shows 40 successful BME samples and six failed NAU7802 acquisitions in three minutes. [Tag and scale evidence](../firmware/README.md#nfc-api-v4-hardware-acceptance-2026-11-30) · [Cloud and fan observations](EVENT_DRIVEN_COMMUNICATION.md#local-validation-2026-11-29) |
 | DK 1050783542, MQTT recovery build | In a 300 s capture, BME succeeded 67 times and the scale delivered 68 complete A/B samples. After MQTT became ready, the session stayed connected for the remaining 263 s. A same-mode fan command was acknowledged in 580 ms. The fan stayed off throughout that command. [Hardware acceptance](../firmware/README.md#mqtt-session-recovery-2026-12-01) |
 
-The two-DK bench test used a standalone UART image. The integrated demo requires the connected MCUboot/TF-M sysbuild, matching credentials and the chosen transport on both DKs. A BME-only flash starts at address zero and replaces the application-core bootloader. Restore the connected bootloader and signed application using the [team guide](TEAM_SETUP_AND_DEMO.md), preserving settings. Record the actual version and profile on each device before presenting.
+The earlier two-DK bench comparison used standalone UART images. Our integrated box uses the connected MCUboot/TF-M sysbuild, matching device credentials and the selected transport profile. A BME-only flash starts at address zero and replaces the application-core bootloader; use the [team guide](TEAM_SETUP_AND_DEMO.md) to restore the connected bootloader and signed application while preserving settings.
 
-1. Open both real boxes in Monitor. Change humidity at one sensor; follow a fresh UART reading into the corresponding web card and check the other box independently.
-2. On each calibrated holder, add an independently weighed reference or spool. Show both raw channels and the resulting grams. Record reference, displayed value and error. Mount a tagged spool and show the detected material/color and remaining mass. For a write demonstration use a designated demo tag and read the result back.
-3. On one box, select **On**, **Off**, then **Auto**. Show physical fan motion and the matching device confirmation. Cross both configured RH thresholds in Auto; compare the local response with the Dashboard. Acknowledge any missing readings on stage.
-4. Disconnect one box from Wi-Fi. Show local sensing/control and the last-reported/offline state on the web, then reconnect and verify fresh reports. Show the relevant Memfault release, heartbeat and decoded issue for an identified device.
+### Operating walkthrough
+
+1. Open the real box in Monitor. Observe fresh temperature/humidity and A/B readings, and follow the measurements into its Dashboard card.
+2. Mount one tagged spool on the calibrated holder. Show the confirmed UID, material/color and remaining mass. Remove it and mount a second tagged spool; show the identity change and restoration or creation of that UID's baseline without recalibrating the load cells.
+3. Keep the mounted spool still and its tag in range. Observe stable-weight binding and, when the write conditions are met, verified remaining-mass write-back. Use a designated demo tag for blank-tag setup or explicit tag reuse.
+4. Select **On**, **Off**, then **Auto**. Compare physical fan motion with the command acknowledgement and demonstrate the selected humidity thresholds. Disconnect Wi-Fi to observe continued local control and the Dashboard's offline/last-recorded state, then reconnect.
+5. Show the signed-update flow, firmware version, Memfault heartbeat and decoded issue. Distinguish historical release evidence from the version currently running on the DK.
 
 ## Requirement coverage
 
-The IDs below are from the team's [course requirements](https://github.com/ese5180/f26-t06-dry-spool/blob/a4cf432618135ece4e5d254ef73909814d4fbb12/README.md). At the time of these bench records, the two-unit end-to-end run and independent-weight sign-off were open. The team has since completed its live MVP demonstration to the TA; no new item-by-item measurement log is added by this status update.
+The IDs and titles below match the current [hardware requirements](../README.md#hardware-requirements-specification) and [software requirements](../README.md#software-requirements-specification). This table maps requirements to the relevant components and behavior; it is not a new measurement log.
 
-| Requirement | What exists and how to close the demo check |
+| Requirement | Components and behavior |
 | --- | --- |
-| HRS-01 · Nordic hardware and wireless | Two DKs have individual bench records. Show two assembled units online together and responding independently. |
-| HRS-02 · Remaining mass and accuracy | NAU7802 A/B calibration and per-tag baseline are implemented. Weigh an independent reference at left, center and right, then during feeding. Report observed error and dropped samples. |
-| HRS-03 · Environment and moisture control | BME280 readings and physical fan control have been demonstrated. Log both thresholds and a humidity trend in the assembled enclosure before claiming drying performance. |
-| HRS-04 · Power, interfaces and update storage | I²C sensors, SPI reader, fan GPIO and external QSPI update storage are documented. Verify stable supply and shared I²C operation with all peripherals on each box. |
-| SRS-01 · Common firmware | Both connected transport profiles have recorded NCS 3.4.0 builds. Each teammate should retain an independent build/flash record. |
-| SRS-02 · Spool identity and replacement | Manual profiles, automatic NTAG215 identification and UID-checked writes exist. Demo a swap, an absent tag and an unavailable weight. |
-| SRS-03 · Dashboard and local alerts | Compare temperature, RH, grams, freshness and firmware state per device. Verify the local high-RH and low-filament indications for the selected profile. |
-| SRS-04 · Feedback and faults | Auto uses local RH hysteresis; invalid RH commands the fan off in Auto. Test both thresholds, manual maintenance controls, loss of a sensor and operation without Wi-Fi. |
-| SRS-05 · Signed OTA, diagnostics and development evidence | Show the version change, symbolized issue and cohort history. Retain peripheral tests, build logs and required CI evidence for the revision presented. [Fleet record](history/COURSE_EVIDENCE.md) |
+| HRS-01 · One controller, multiple tagged spools | One nRF7002 DK and ST25R200 identify NTAG215 tags by their 7-byte UIDs; spools share the weighing platform one at a time. |
+| HRS-02 · Spool capacity and weighing accuracy | Two load cells feed one NAU7802 through A/B channels. Hardware requirements specify 10 kg total spool mass and ±5 g static accuracy; the current NFC software accepts at most 5000 g. |
+| HRS-03 · Environment sensing and fan actuation | BME280 provides temperature and RH; one GPIO controls the fan. Physical motion and electrical acknowledgement are distinct. |
+| HRS-04 · Enclosure and spool dimensions | The assembled enclosure targets a spool envelope of approximately 250 mm outer diameter by 100 mm width. [CAD and prototype views](ENCLOSURE.md) show the layout. |
+| HRS-05 · Power distribution | A 5 V / 4 A adapter supplies the DK at 5 V; buck converters supply regulated 3.3 V rails to applicable components. |
+| SRS-01 · Sensor sampling and valid measurements | Each weight channel averages five fresh conversions after discarding one; NFC RF is excluded during ADC acquisition. The loop waits two seconds after processing, with NFC early wake-up. |
+| SRS-02 · Spool detection and weight binding | Mount/unload thresholds are 80/20 g. Two matching UID observations at least 100 ms apart confirm a change; three stable observations establish or restore a per-UID baseline. |
+| SRS-03 · NFC updates, tag reuse and persistence | Stable in-range writes use UID checks and read-back verification; regular writes require 60 s and at least 2 g change. Tag reuse clears only that UID's baseline and preserves calibration/settings. |
+| SRS-04 · Local humidity control | On/Off/Auto, material-specific hysteresis and custom thresholds control the fan locally, including without Wi-Fi. |
+| SRS-05 · Cloud reporting and fresh Dashboard data | History uploads default to 60 s; Dashboard events, a 15 s event-silence check and 5 s fallback polling refresh data. Data aged 45 s marks the box offline. |
+| SRS-06 · Authorized and traceable remote control | Ownership checks isolate accounts. Fan commands use request IDs, 45 s expiry and matching electrical acknowledgements. |
+| SRS-07 · Signed updates and remote diagnostics | ECDSA-P256 validation, startup health checks and rollback support OTA; Memfault retains versions, coredumps and product metrics. [Fleet evidence](history/COURSE_EVIDENCE.md) records earlier results. |
 
 ## Six short answers to practice
 
@@ -52,4 +64,4 @@ The [illustrated answers in the project README](../README.md#311-mvp-demo-questi
 
 **5. Why Memfault as well as a customer Dashboard?** The Dashboard tells the user which spool to use. Memfault tells the engineering team which device and release had a problem. We track software versions, heartbeats, reboot reasons and flash-backed coredumps. Matching ELF symbols turn a captured fault into a stack trace. The fleet record shows a canary cohort advancing from 0.1.2 to 0.1.4 while the default cohort stayed on its release. Those are historical OTA results. [Fleet evidence](history/COURSE_EVIDENCE.md#fleet-management-with-memfault-311)
 
-**6. How does a physical reading reach the screen?** The BME280 and NAU7802 share I²C. The device timestamps samples and tracks validity independently. With a verified tagged spool, remaining grams equal the saved initial remainder plus the change in calibrated gross mass. The box reports current state to its cloud shadow and sends valid history channels on a separate interval (60 s by default). A routed shadow event reaches the Vercel webhook; Supabase Realtime wakes the browser, which fetches the latest authorized state. A fan command travels back via desired state; the device reports its command ID after applying the GPIO. The browser falls back to five-second polling if Realtime is unavailable. [Communication flow and measurements](EVENT_DRIVEN_COMMUNICATION.md)
+**6. How does a physical reading reach the screen?** The BME280 and NAU7802 share I²C. The device timestamps samples and tracks validity independently. With a verified tagged spool, remaining grams equal gross mass minus known empty-spool mass, or the saved initial remainder plus the change in calibrated gross mass when empty-spool mass is unavailable. The box reports current state to its cloud shadow and sends valid history channels on a separate interval (60 s by default). A routed shadow event reaches the Vercel webhook; Supabase Realtime wakes the browser, which fetches the latest authorized state. A fan command travels back via desired state; the device reports its command ID after applying the GPIO. The browser falls back to five-second polling if Realtime is unavailable. [Communication flow and measurements](EVENT_DRIVEN_COMMUNICATION.md)
