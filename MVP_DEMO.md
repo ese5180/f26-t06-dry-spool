@@ -8,8 +8,6 @@ DrySpool helps a printer user answer two questions before starting a job: “Is 
 
 We use **1 nRF7002 DK with an ST25R200 reader** and multiple spools, each carrying its own NTAG215 tag. One spool is mounted and weighed at a time. The cloud device ID identifies the box, the NFC UID identifies the spool, and the J-Link serial selects the USB debugger. Match the DK's boot identity to its Dashboard entry.
 
-The manual's separate requirement for at least two functional devices remains documented in the [submission summary](../README.md#mvp-demonstration-and-submission-status); multiple passive tags do not establish two devices performing those functions.
-
 ### Historical bench evidence
 
 The following records include tests on different DKs over time. They do not describe two controllers in our current box.
