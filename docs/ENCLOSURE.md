@@ -10,6 +10,22 @@ The enclosure has progressed from the Concept 03 design to a printed, assembled 
 
 These photographs document physical assembly and component placement. They do not establish enclosure sealing, drying performance or weighing accuracy.
 
+## CAD design views
+
+These SOLIDWORKS screenshots document our enclosure design. They show the CAD assembly and component arrangement; the photographs above show the physical prototype.
+
+![CAD assembly overview showing the spool, rollers, lid and electronics compartment](../image/enclosure/cad-assembly-overview.jpg)
+
+*Assembly overview with panels hidden to expose the internal layout.*
+
+![CAD detail of the roller platform and weighing support beneath the spool](../image/enclosure/cad-roller-weighing-support.jpg)
+
+*Roller platform and underlying weighing-support arrangement.*
+
+![CAD detail of the filament outlet fitting and nearby mounting structure](../image/enclosure/cad-filament-outlet.jpg)
+
+*Filament outlet fitting and mounting detail.*
+
 ## Original Concept 03 design
 
 The following design specifications and concept render preserve the November 21, 2026 design intent. CAD was developed in SOLIDWORKS 2026; dimensions, material specifications and sealing details below are not inferred from the photographs.

@@ -24,7 +24,7 @@
 Our MVP reads a BME280 and two load cells through one NAU7802 (A/B channels)
 for one spool, controls the circulation fan,
 and saves the active spool, calibration, and thresholds locally. Connected
-builds report to nRF Cloud and support signed updates through Memfault. The [illustrated demo answers](#311-mvp-demo-questions) explain the system. The [MVP demo guide](docs/MVP_DEMO.md) maps requirements to evidence and gives the two-box walkthrough.
+builds report to nRF Cloud and support signed updates through Memfault. The [illustrated demo answers](#311-mvp-demo-questions) explain the system. The [MVP demo guide](docs/MVP_DEMO.md) maps our current requirements to evidence and gives the single-DK, multiple-spool walkthrough.
 
 
 ## Implemented functions
@@ -37,7 +37,7 @@ We have implemented the following functions:
 - Wi-Fi telemetry and fan control through nRF Cloud, with CoAP/DTLS by default or MQTT/TLS selected at build time.
 - Signed firmware updates and diagnostics through Memfault.
 - Account-scoped web Dashboard with manual filament editing, cloud push notifications and polling fallback.
-- Optional ST25R200 reader for NTAG215 spool identity, verified tag reads/writes, blank-tag setup and confirmed replacement. The optional scale adapter tracks remaining mass against a persistent per-spool baseline.
+- ST25R200 reader enabled in our MVP for NTAG215 spool identity, verified tag reads/writes, blank-tag setup and confirmed replacement. Our NFC weight-trigger profile tracks remaining mass against a persistent per-spool baseline; the firmware also supports builds without NFC.
 
 **Earlier bench record.** In our latest recorded five-minute run, DK `1050783542` delivered 67 BME readings and 68 complete scale samples. A fan command that kept the current mode received a matching acknowledgement in 580 ms. We have since completed our live MVP demonstration with the TA; these figures are from our earlier single-device bench measurements. [MQTT hardware results](firmware/README.md#mqtt-session-recovery-2026-12-01)
 
@@ -48,25 +48,63 @@ and [dashboard setup](mobile/README.md) for accounts and device assignment.
 
 ### Product Function
 
-We are developing DrySpool, a connected filament-storage system that monitors remaining filament and alerts users when supplies run low. It measures temperature and humidity and automatically controls a dehumidification module to reduce moisture in the enclosure. RFID/NFC links spools to inventory records, and a dashboard brings together filament, environment, and device status for makerspace users and staff.
+Our DrySpool MVP measures remaining filament, temperature and humidity for one mounted spool at a time. We use fan circulation with replaceable desiccant, NFC spool identification, and a web Dashboard for readings and fan control. The assembled prototype uses one DK and supports exchanging tagged spools. Heated drying, a multi-spool enclosure and automatic spool switching are future development plans.
 
 ### Target Market & Demographics
 
-- **Users:** Students, makers, and staff sharing 3D printers in university laboratories and makerspaces.
-- **Purchasers:** Laboratory or makerspace managers responsible for filament supplies and equipment maintenance.
-- **Initial market:** U.S. higher-education printing laboratories and makerspaces, with stakeholder outreach in the Philadelphia area.
-- **Pitch planning estimates:** TAM $68M, SAM $33M and SOM $325K, as presented in our updated pitch. These are market-sizing assumptions, not measured revenue or committed orders.
-- **Proposed pricing:** $179 hardware, with an optional Pro subscription at $4.99 per month, as presented in our updated pitch.
-- **Competitors:** [SpoolEase](https://www.spoolease.io/docs/full-guide/spool-weight-tracking) addresses filament tracking, and [SpoolSense](https://spoolsense.org/) uses NFC for spool identification. We aim to combine inventory monitoring, humidity control, and shared-space alerts.
+- **Users:** Students and makers choosing a spool before printing, and staff managing shared filament inventory.
+- **Buyers:** University makerspace managers, small businesses and print farms operating printer fleets.
+- **Initial market:** University laboratories and campus makerspaces, with a campus pilot as our next planned step.
+- **Planned sales channels:** Direct sales to labs, small businesses and print farms; accessory bundles through 3D-printer brands and resellers.
 
-### Stakeholders
+### Market sizing — final pitch estimates
 
-| Stakeholder                              | Organization / role                | Feedback focus                                                 |
-| ---------------------------------------- | ---------------------------------- | -------------------------------------------------------------- |
-| **Tex Kang**                       | **UPenn makerspace contact** | Filament handling, useful alerts, and staff/student workflows. |
-| **Hive76 staff member or manager** | **Hive76 community hackerspace** | Shared inventory, spool identification, and maintenance needs. |
+Our final pitch uses first-year revenue of approximately **$239 per box**: **$179 hardware + $60 annual Pro subscription**, rounding $4.99 × 12 = $59.88. This model assumes Pro adoption for each counted box; the free tier does not generate that subscription revenue.
 
-Our stakeholder conversations indicated interest in remaining-filament alerts, humidity-related functions, and RFID identification. We use this preliminary qualitative feedback to guide development and still need to validate prototype feedback and willingness to pay.
+| Segment | Pitch assumption | Estimated boxes |
+| --- | --- | ---: |
+| University labs | 3,633 universities × 10 boxes | 36,330 |
+| Small businesses and print farms | Approximately 20,000 sites × 5 boxes | 100,000 |
+| Makers with two or more printers | Approximately 150,000 users × 1 box | 150,000 |
+
+- **TAM:** Approximately **286,000 boxes / $68M**, covering all three segments.
+- **SAM:** Approximately **136,000 boxes / $33M**, covering university labs and small businesses/print farms.
+- **SOM, year 3:** A target of approximately **1,360 boxes**, or **1% of SAM**, generating about **$325K** at $239 per box. We use this as a year-3 sales-revenue scenario including hardware and one year of Pro for those boxes, not subscription-only annual recurring revenue.
+
+The final pitch attributes the 3,633-institution count to **NCES 2022–23**. Business and maker counts, boxes per customer and adoption are **our planning assumptions**. These estimates describe a revenue opportunity, not committed sales.
+
+### Pricing, cost and planned service tiers
+
+| Item | Final pitch figure | Scope |
+| --- | --- | --- |
+| Hardware price | **$179 per box** | Proposed selling price for weighing, humidity sensing, fan/desiccant storage, NFC and Wi-Fi. |
+| Build cost | **Approximately $105 per box** | Pitch estimate including the NFC reader. |
+| Hardware gross profit | **$74 per box, approximately 41%** | $179 − $105; gross profit divided by hardware selling price. |
+| Pro subscription | **$4.99 per box per month** | Proposed optional service plan. |
+| Cloud cost | **Approximately $0.10 per box per month** | Pitch estimate for nRF Cloud and Memfault, not a measured total operating cost. |
+| Three-year customer revenue | **Approximately $359 per box** | $179 + $4.99 × 36 = $358.64, assuming continuous Pro subscription. |
+
+Our proposed **free tier** includes live grams, humidity and fan control. Our proposed **Pro tier** packages low-filament alerts, history, a fleet dashboard and NFC inventory. This is our commercial packaging plan: existing Dashboard/NFC functionality is described under **Implemented functions**, and this pricing proposal does not claim that billing, paid-tier enforcement or every proposed Pro feature is implemented.
+
+### Competitive positioning
+
+Our final pitch compares **Bambu AMS 2 Pro, SUNLU S4 and SpoolEase**:
+
+| Product | Comparison focus in our pitch | Our intended differentiation |
+| --- | --- | --- |
+| Bambu AMS 2 Pro | Integrated filament handling and drying in the Bambu ecosystem. | A standalone box intended for use across printer brands, with weighing and tagged-spool records. |
+| SUNLU S4 | Heated filament drying. | Remaining-mass tracking, NFC identity and a shared Dashboard alongside fan/desiccant storage. |
+| SpoolEase | Spool identification and inventory/weight tracking. | Combining those workflows with an enclosure, humidity sensing and local fan control. |
+
+These are the comparison categories used in our final pitch. Our current MVP has **no heater**; heated drying belongs to the roadmap below.
+
+### Stakeholder feedback
+
+In our final pitch, **Tex Kang, our Penn makerspace contact**, asks: **“Show grams remaining and flag high humidity.”** We prioritize remaining mass and humidity visibility in our Dashboard and use humidity thresholds for local fan control. This feedback motivates the proposed alert service; it does not establish willingness to pay or an implemented paid notification service.
+
+### Future development
+
+Our next planned steps are a **campus pilot**, **heated drying**, **multi-spool boxes** and **automatic spool switching**. These are future milestones. The current assembled MVP holds one spool at a time, identifies exchanged spools through NFC, and uses fan circulation with desiccant without a heater.
 
 ### System-Level Diagrams
 
@@ -76,11 +114,15 @@ Device system:
 
 Filament path: **Spool in box → PTFE outlet → Printer extruder.** The printer pulls the filament; the spool turns freely.
 
-The fan circulates air through replaceable desiccant to support humidity control. This is a proposed arrangement; final components and enclosure layout remain subject to prototype testing.
+We have printed and assembled the enclosure, integrating the spool rollers, electronics and wiring. Our moisture-control design uses fan circulation with replaceable desiccant. The [enclosure documentation](docs/ENCLOSURE.md) includes our CAD design views and assembled-prototype photographs.
 
 Wireless data paths:
 
 ![wifi](./image/wifi-diagram.png)
+
+### Power distribution
+
+Our final pitch specifies a **5 V DC / 4 A wall adapter** through a **2.1 mm center-positive barrel jack**. The DK is supplied from 5 V, as are the circulation fan and NFC main supply. **TLV62569 buck conversion** provides the **3.3 V rail** for the BME280, NAU7802 and NFC I/O. HRS-05 captures this supply arrangement.
 
 ### Security Requirements Specification
 
@@ -96,7 +138,7 @@ We define our hardware requirements below, including measurable criteria, their 
 - **HRS-02 — Spool capacity and weighing accuracy.** **Criterion:** Each box shall support **1 mounted spool with a total mass up to 10 kg (spool body plus filament)**, using **2 load cells on channels A/B of 1 NAU7802**, with a **static weighing accuracy of ±5 g when the spool is stationary**. Both channels shall be independently calibrated, and a total shall be accepted only when **both channels are valid**. **Why:** We need both supports to contribute to the total spool mass, with a 10 kg hardware capacity and ±5 g static error limit for remaining-filament estimation. **Failure impact:** Overloading the platform or exceeding the ±5 g static weighing error limit makes the remaining-filament estimate unreliable; an invalid channel prevents a valid total.
 - **HRS-03 — Environment sensing and fan actuation.** **Criterion:** Each box shall provide **2 environmental measurements (temperature and relative humidity)** from its BME280 and **1 controllable fan output**. We shall verify physical fan start and stop against the GPIO command. **Why:** Our local humidity-control loop needs a humidity input and a working actuator. **Failure impact:** Invalid humidity prevents valid feedback control; a disconnected or stalled fan prevents circulation even if the command is acknowledged. We do not have fan-speed feedback.
 - **HRS-04 — Enclosure and spool dimensions.** **Criterion:** Our enclosure shall accommodate **1 spool with an outer diameter up to approximately 250 mm and a width up to approximately 100 mm**, with clearance for rotation on the rollers without contact with the enclosure or wiring. We use a **200 mm** reference spool diameter plus approximately **50 mm** of additional diameter capacity; Bambu Lab's [PLA Basic technical data sheet](https://store.bblcdn.com/s7/default/3df0c03989c349d082e758e5d62c813b/Bambu_PLA_Basic_Technical_Data_Sheet_bf3411ce-be39-4db7-9669-1b4671d2196b.pdf) lists a **200 mm diameter and 67 mm width**. **Why:** We need room for common spool formats and larger spools within this dimensional envelope. **Failure impact:** An oversized spool cannot fit or rotate freely, causing feeding interference and disturbing weighing. Both the dimensional limits and HRS-02's mass limit apply.
-- **HRS-05 — Power distribution.** **Criterion:** Our system shall use an external **5 V DC, 4 A rated adapter**. The DK shall be powered from the **5 V supply**, while buck converters shall provide regulated **3.3 V rails** for the components requiring 3.3 V. The system shall remain powered without unintended resets when the fan and other peripherals operate. **Why:** We need the appropriate supply voltage for each component and stable operation under changing loads. **Failure impact:** Incorrect voltage or supply droop can reset the DK, interrupt sensor/NFC communication or stop fan control.
+- **HRS-05 — Power distribution.** **Criterion:** Our system shall use an external **5 V DC, 4 A rated adapter**. Power shall enter through a **2.1 mm, center-positive DC barrel jack**. The DK, circulation fan and NFC main supply shall use the **5 V rail**; **TLV62569 buck conversion** shall provide regulated **3.3 V** for the BME280, NAU7802 and NFC I/O. The system shall remain powered without unintended resets when the fan and other peripherals operate. **Why:** We need the appropriate supply voltage for each component and stable operation under changing loads. **Failure impact:** Incorrect voltage or supply droop can reset the DK, interrupt sensor/NFC communication or stop fan control.
 
 ### Software Requirements Specification
 
@@ -192,6 +234,8 @@ Our earlier hardware tests recorded cohort-isolated OTA 0.1.2 to 0.1.3 to 0.1.4,
 ![Historical DrySpool heartbeat metrics on the device](image/fleet/metrics-dump.png)
 
 ## Enclosure
+
+Our [CAD design views](docs/ENCLOSURE.md#cad-design-views) show the assembly layout, roller/weighing support and filament outlet.
 
 We have printed and assembled our physical prototype. Our photographs below show the spool mounted on rollers inside the black enclosure frame, with the development board, breadboard and wiring installed in a separate electronics area.
 
