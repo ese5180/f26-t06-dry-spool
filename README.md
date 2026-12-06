@@ -116,9 +116,32 @@ Filament path: **Spool in box → PTFE outlet → Printer extruder.** The printe
 
 We have printed and assembled the enclosure, integrating the spool rollers, electronics and wiring. Our moisture-control design uses fan circulation with replaceable desiccant. The [enclosure documentation](docs/ENCLOSURE.md) includes our CAD design views and assembled-prototype photographs.
 
-Wireless data paths:
+Wireless data paths in our implemented system:
 
-![wifi](./image/wifi-diagram.png)
+```mermaid
+flowchart LR
+    DK["DrySpool box<br/>nRF7002 DK"]
+    NRF["nRF Cloud<br/>Device shadow and sensor history"]
+    VERCEL["Vercel<br/>Authenticated API and webhook"]
+    SUPA["Supabase<br/>Auth, device ownership and Realtime"]
+    UI["Dashboard<br/>Phone or laptop browser"]
+
+    DK -->|"Wi-Fi: reported state and history"| NRF
+    NRF -->|"Desired state / commands"| DK
+    NRF -->|"Shadow-change webhook"| VERCEL
+    VERCEL <-->|"Read shadow / write desired state"| NRF
+    VERCEL <-->|"Check ownership / record change event"| SUPA
+    SUPA -->|"Realtime: device changed"| UI
+    UI <-->|"Sign-in / session"| SUPA
+    UI <-->|"HTTPS: read data / send commands"| VERCEL
+```
+
+- **Device connection:** We select **CoAP/DTLS** or **MQTT/TLS** at build time. The DK reports measurements and applied fan state to nRF Cloud; commands return through a CoAP desired-state check or MQTT subscription.
+- **Dashboard refresh:** nRF Cloud routes a shadow change to our authenticated Vercel webhook. Vercel records a device-change event in Supabase; Realtime notifies the owning browser, which retrieves fresh readings through the Vercel API after an ownership check. The event identifies which box changed; sensor readings are fetched from nRF Cloud rather than delivered in the notification.
+- **Remote control:** The Dashboard sends a command to Vercel, which checks ownership and writes the desired state in nRF Cloud. The DK applies the command and reports its acknowledgement, triggering the same refresh path. If Realtime is unavailable, the visible Dashboard falls back to polling the API every **5 s**.
+
+See the [detailed communication flow](docs/EVENT_DRIVEN_COMMUNICATION.md) and [message sequence](#6-how-does-a-dk-reading-reach-the-dashboard-and-how-does-a-command-get-back).
+
 
 ### Power distribution
 
