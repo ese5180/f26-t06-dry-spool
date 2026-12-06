@@ -162,8 +162,6 @@ For **On**, **Off** or **Auto**, the server writes a desired mode with a request
 
 ## Earlier course work and supporting evidence
 
-The earlier report is retained in full in the [November 21 README archive](docs/history/README-2026-11-21.md). Its firmware versions, measurements, planned features and open items describe that historical snapshot. The current implementation is described above and in the firmware guide.
-
 ### Wireless and signed FOTA foundation (3.5)
 
 The common Zephyr/NCS firmware integrates Wi-Fi telemetry, MCUboot, external QSPI staging and Memfault release management. Earlier hardware verification demonstrated a signed 0.1.0-to-0.1.1 update, confirmation and persistence after reset. The current sensor backend reads physical BME280 and NAU7802 devices. See the [full wireless and fleet evidence](docs/history/COURSE_EVIDENCE.md).
