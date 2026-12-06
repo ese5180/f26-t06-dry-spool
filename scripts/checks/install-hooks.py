@@ -32,4 +32,4 @@ if not node:
 git('config', '--local', 'dryspool.node', node)
 git('config', '--local', 'dryspool.ncsRoot', str(ncs))
 git('config', '--local', 'core.hooksPath', '.githooks')
-print('Enabled .githooks in this clone. Run python3 scripts/ci/check.py all to verify prerequisites.')
+print('Enabled .githooks in this clone. Run python3 scripts/checks/check.py all to verify prerequisites.')

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared local/CI checks. Requires existing NCS v3.4.0 and mobile dependencies."""
+"""Local development checks. Requires existing NCS v3.4.0 and mobile dependencies."""
 import argparse
 import json
 import os
@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'build-ci'
+OUT = ROOT / 'build-checks'
 ENV = os.environ.copy()
 def local_config(key):
     result = subprocess.run(['git', 'config', '--local', '--get', key], cwd=ROOT,
@@ -24,7 +24,7 @@ NCS = Path(ENV.get('NCS_ROOT') or local_config('dryspool.ncsRoot') or
 
 
 def environment():
-    # Optional Nordic desktop toolchain; CI already sources toolchain-env.sh.
+    # Load the optional Nordic desktop toolchain environment.
     toolchain = ENV.get('NCS_TOOLCHAIN_ROOT') or local_config('dryspool.toolchainRoot')
     if toolchain:
         base = Path(toolchain).resolve()
@@ -67,10 +67,10 @@ def run(args, log, cwd=ROOT, timeout=900):
             result = subprocess.run(args, cwd=cwd, env=ENV, stdout=f,
                                     stderr=subprocess.STDOUT, timeout=timeout)
         except subprocess.TimeoutExpired:
-            raise RuntimeError(f'Timed out; see build-ci/{log}.log') from None
+            raise RuntimeError(f'Timed out; see build-checks/{log}.log') from None
     if result.returncode:
         print((OUT / (log + '.log')).read_text(errors='replace')[-10000:])
-        raise RuntimeError(f'Failed ({result.returncode}); see build-ci/{log}.log')
+        raise RuntimeError(f'Failed ({result.returncode}); see build-checks/{log}.log')
 
 
 def host(analyze=False):
@@ -155,17 +155,17 @@ def mobile():
 
 
 def build():
-    key = OUT / 'ci-only-signing.pem'
+    key = OUT / 'local-test-signing.pem'
     try:
         run([tool('python3'), NCS / 'bootloader/mcuboot/scripts/imgtool.py',
              'keygen', '-t', 'ecdsa-p256', '-k', key], 'firmware-build')
         run([tool('west'), 'build', '--sysbuild', '-p', 'always',
              '-b', 'nrf7002dk/nrf5340/cpuapp/ns', '-d', OUT / 'firmware', ROOT / 'firmware', '--',
              '-DDRYSPOOL_TRANSPORT=mqtt',
-             '-DEXTRA_CONF_FILE=config/nfc.conf;config/nfc-scale.conf;' + str(ROOT / 'scripts/ci/firmware.conf'),
+             '-DEXTRA_CONF_FILE=config/nfc.conf;config/nfc-scale.conf;' + str(ROOT / 'scripts/checks/firmware.conf'),
              '-DEXTRA_DTC_OVERLAY_FILE=config/nfc.overlay',
              '-DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=' + json.dumps(str(key))], 'firmware-build', timeout=1800)
-        # CI artifacts are build evidence, never a release for provisioned devices.
+        # Test artifacts are build evidence, never a release for provisioned devices.
         artifacts = OUT / 'artifacts'; artifacts.mkdir(exist_ok=True)
         for src in (OUT / 'firmware').rglob('*.hex'):
             dst = artifacts / src.relative_to(OUT / 'firmware')
@@ -179,7 +179,7 @@ def build():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('check', choices=['all', 'host', 'analyze', 'format', 'ztest', 'mobile', 'build'])
-    parser.add_argument('--base', help='Compare changed C/C++ files against this commit (CI); default: staged files')
+    parser.add_argument('--base', help='Compare changed C/C++ files against this commit; default: staged files')
     args = parser.parse_args()
     OUT.mkdir(exist_ok=True); environment()
     checks = {'format': lambda: formatting(args.base), 'host': host,

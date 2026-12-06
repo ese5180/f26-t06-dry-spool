@@ -188,13 +188,13 @@ Implementation references: [main sampling loop](firmware/src/main.c), [NAU7802 a
 | At least two devices | We have completed our live demonstration to the TA. Our current architecture uses 1 DK with multiple NFC-tagged spools. |
 | Key data sent to a cloud server | We report temperature, humidity, remaining mass and applied fan state through nRF Cloud to our Dashboard. See question 6 and the communication record. |
 | OTA with signed images | MCUboot verifies ECDSA-P256 images. Historical releases advanced from 0.1.2 to 0.1.4 through Memfault; see question 3 and the fleet evidence. |
-| Git Hooks / CI running unit tests | We have added a local pre-commit hook and a GitHub Actions workflow that reuse our existing firmware and Dashboard tests. The workflow also builds the firmware and uploads test logs and HEX artifacts. The GitHub Actions run must be checked after these local changes are pushed. [Check setup and scope](docs/DEVELOPMENT_CHECKS.md) |
+| Git Hooks running unit tests | Our local pre-commit hook runs our existing firmware and Dashboard tests, changed-file formatting checks and Clang static analysis before a commit. [Local setup and test evidence](docs/DEVELOPMENT_CHECKS.md) |
 | Memfault / AWS IoT device management | We use Memfault to record software versions, heartbeats, reboot reasons, decoded coredumps and cohort releases. |
 | Peripheral functionality and integration | We have integrated BME280, NAU7802 A/B load cells, fan GPIO and NFC in our MVP; we describe our implementation and measurements below. |
 
 ### Unit tests and development evidence
 
-Our [firmware tests](firmware/tests/) cover fan control, calibration, telemetry, commands, NFC, MQTT recovery and OTA-related logic. Our [Dashboard tests](mobile/test/) cover ownership, API behavior, events, filament, weight status and NFC. We run the Dashboard tests with `pnpm test` from `mobile/`; [NFC test instructions](docs/ntag215.md) include the Zephyr QEMU test commands. Our [pre-commit hook](.githooks/pre-commit) runs changed-file formatting checks, 14 host C test executables, Clang static analysis, Dashboard tests and both NFC QEMU Ztest suites through one shared runner. Our [GitHub Actions workflow](.github/workflows/checks.yml) runs these checks and builds the MQTT/NFC firmware with a temporary test signing key. [Local setup and CI evidence](docs/DEVELOPMENT_CHECKS.md)
+Our [firmware tests](firmware/tests/) cover fan control, calibration, telemetry, commands, NFC, MQTT recovery and OTA-related logic. Our [Dashboard tests](mobile/test/) cover ownership, API behavior, events, filament, weight status and NFC. We run the Dashboard tests with `pnpm test` from `mobile/`; [NFC test instructions](docs/ntag215.md) include the Zephyr QEMU test commands. Our [pre-commit hook](.githooks/pre-commit) runs changed-file formatting checks, 14 host C test executables, Clang static analysis, Dashboard tests and both NFC QEMU Ztest suites through one shared runner. [Local setup and test evidence](docs/DEVELOPMENT_CHECKS.md)
 
 ## 3.11 MVP demo questions
 

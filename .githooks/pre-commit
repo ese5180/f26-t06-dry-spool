@@ -3,15 +3,15 @@ set -eu
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 # Prevent testing working-tree code different from the code being committed.
-if ! git diff --quiet -- firmware mobile scripts/ci .clang-format .githooks .github; then
+if ! git diff --quiet -- firmware mobile scripts/checks .clang-format .githooks .github; then
     echo 'Stage or stash unstaged implementation/check changes before committing.' >&2
     exit 1
 fi
-untracked=$(git ls-files --others --exclude-standard -- firmware mobile scripts/ci .clang-format .githooks .github)
+untracked=$(git ls-files --others --exclude-standard -- firmware mobile scripts/checks .clang-format .githooks .github)
 if [ -n "$untracked" ]; then
     echo 'Stage or move untracked implementation/check files before committing:' >&2
     printf '%s\n' "$untracked" >&2
     exit 1
 fi
 git diff --cached --check
-exec python3 scripts/ci/check.py all
+exec python3 scripts/checks/check.py all
