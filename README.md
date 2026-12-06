@@ -12,6 +12,8 @@
 
 **GitHub Repository URL:** https://github.com/ese5180/f26-t06-dry-spool
 
+**MVP submission branch:** [feature/nfc-ntag215](https://github.com/ese5180/f26-t06-dry-spool/tree/feature/nfc-ntag215) — our latest MVP code and README.
+
 ## Project layout
 
 | Location | What to find there |
@@ -24,7 +26,7 @@
 Our MVP reads temperature and humidity directly from a BME280 and reads
 two load cells through one NAU7802 (A/B channels) for one spool. It controls the circulation fan,
 and saves the active spool, calibration, and thresholds locally. Connected
-builds report to nRF Cloud and support signed updates through Memfault. The [illustrated demo answers](#311-mvp-demo-questions) explain the system. The [MVP demo guide](docs/MVP_DEMO.md) maps our current requirements to evidence and gives the single-DK, multiple-spool walkthrough.
+builds report to nRF Cloud and support signed updates through Memfault. The [illustrated demo answers](#312-mvp-demo-questions) explain the system. The [MVP demo guide](docs/MVP_DEMO.md) maps our current requirements to evidence and gives the single-DK, multiple-spool walkthrough.
 
 
 ## Implemented functions
@@ -183,7 +185,7 @@ Implementation references: [main sampling loop](firmware/src/main.c), [NAU7802 a
 
 **We have completed our live MVP demonstration to the TA.** We retain our earlier bench measurements below as supporting engineering records.
 
-| Manual 3.11 item | Implementation and supporting record |
+| Manual 3.12 item | Implementation and supporting record |
 | --- | --- |
 | At least two devices | We have completed our live demonstration to the TA. Our current architecture uses 1 DK with multiple NFC-tagged spools. |
 | Key data sent to a cloud server | We report temperature, humidity, remaining mass and applied fan state through nRF Cloud to our Dashboard. See question 6 and the communication record. |
@@ -196,7 +198,7 @@ Implementation references: [main sampling loop](firmware/src/main.c), [NAU7802 a
 
 Our [firmware tests](firmware/tests/) cover fan control, calibration, telemetry, commands, NFC, MQTT recovery and OTA-related logic. Our [Dashboard tests](mobile/test/) cover ownership, API behavior, events, filament, weight status and NFC. We run the Dashboard tests with `pnpm test` from `mobile/`; [NFC test instructions](docs/ntag215.md) include the Zephyr QEMU test commands. Our [pre-commit hook](.githooks/pre-commit) runs changed-file formatting checks, 14 host C test executables, Clang static analysis, Dashboard tests and both NFC QEMU Ztest suites through one shared runner. [Local setup and test evidence](docs/DEVELOPMENT_CHECKS.md)
 
-## 3.11 MVP demo questions
+## 3.12 MVP demo questions
 
 ### 1. Why Wi-Fi, and which wireless protocols do we use?
 
@@ -242,7 +244,7 @@ For **On**, **Off** or **Auto**, the server writes a desired mode with a request
 
 Our common Zephyr/NCS firmware integrates Wi-Fi telemetry, MCUboot, external QSPI staging and Memfault release management. In our earlier hardware verification, we demonstrated a signed 0.1.0-to-0.1.1 update, confirmation and persistence after reset. The current sensor backend reads physical BME280 and NAU7802 devices. See the [full wireless and fleet evidence](docs/history/COURSE_EVIDENCE.md).
 
-### Closed-loop AI development (3.7)
+### Closed-loop AI development (3.6)
 
 In question 4, we describe our BME280 forced-sampling experiment, UART and logic-analyzer checks, and PPK2 power comparison. We do not treat the measured 0.44% difference after excluding startup as a validated battery-life improvement. We link the raw comparison as supporting evidence.
 
