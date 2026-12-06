@@ -1,5 +1,7 @@
 # 3.11 MVP demo
 
+**Submission update:** The team has completed the live MVP demonstration to the TA. The walkthrough and bench evidence below are retained as engineering records; historical open checks do not describe the scheduling status of the live demonstration. See the root README for the submission summary.
+
 DrySpool helps a printer user answer two questions before starting a job: “Is there enough filament?” and “How humid is this box?” Each MVP box holds one spool. Its two load cells support opposite sides of the same holder.
 
 ## Two-unit demonstration
@@ -22,7 +24,7 @@ The two-DK bench test used a standalone UART image. The integrated demo requires
 
 ## Requirement coverage
 
-The IDs below are from the team's [course requirements](https://github.com/ese5180/f26-t06-dry-spool/blob/a4cf432618135ece4e5d254ef73909814d4fbb12/README.md). The two-unit end-to-end run and sign-off against an independent weight reference are still open.
+The IDs below are from the team's [course requirements](https://github.com/ese5180/f26-t06-dry-spool/blob/a4cf432618135ece4e5d254ef73909814d4fbb12/README.md). At the time of these bench records, the two-unit end-to-end run and independent-weight sign-off were open. The team has since completed its live MVP demonstration to the TA; no new item-by-item measurement log is added by this status update.
 
 | Requirement | What exists and how to close the demo check |
 | --- | --- |
