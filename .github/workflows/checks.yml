@@ -1,0 +1,105 @@
+name: Development checks
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: ghcr.io/nrfconnect/sdk-nrf-toolchain:v3.4.0
+    defaults:
+      run:
+        shell: bash
+    env:
+      NCS_ROOT: /opt/ncs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install host check tools
+        run: |
+          apt-get update
+          apt-get install -y clang clang-format
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Fetch matching Nordic SDK
+        run: |
+          source /opt/toolchain-env.sh
+          west init -m https://github.com/nrfconnect/sdk-nrf --mr v3.4.0 "$NCS_ROOT"
+          cd "$NCS_ROOT"
+          west update --narrow -o=--depth=1
+          west zephyr-export
+      - name: Check changed C and C++ formatting
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          source /opt/toolchain-env.sh
+          base="$PUSH_BASE"
+          if [ "$EVENT_NAME" = pull_request ]; then base="$PR_BASE"; fi
+          if [ -z "$base" ] || [[ "$base" =~ ^0+$ ]]; then
+            base=$(git rev-parse HEAD^ 2>/dev/null || git hash-object -t tree /dev/null)
+          fi
+          python3 scripts/ci/check.py format --base "$base"
+      - name: Host regression tests and static analysis
+        run: |
+          source /opt/toolchain-env.sh
+          python3 scripts/ci/check.py host
+          python3 scripts/ci/check.py analyze
+      - name: Run both existing Ztest suites in QEMU
+        run: |
+          source /opt/toolchain-env.sh
+          python3 scripts/ci/check.py ztest
+      - name: Build MQTT and NFC firmware with temporary test signing key
+        run: |
+          source /opt/toolchain-env.sh
+          python3 scripts/ci/check.py build
+      - name: Upload firmware and test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-check-evidence
+          retention-days: 14
+          path: |
+            build-ci/*.log
+            build-ci/*.plist
+            build-ci/twister/twister.json
+            build-ci/twister/twister*.xml
+            build-ci/twister/**/handler.log
+            build-ci/twister/**/build.log
+            build-ci/artifacts/**/*.hex
+
+  dashboard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: mobile/package.json
+      - name: Install locked dependencies
+        working-directory: mobile
+        run: pnpm install --frozen-lockfile
+      - name: Run existing Dashboard tests
+        run: python3 scripts/ci/check.py mobile
+      - name: Upload Dashboard test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-test-evidence
+          retention-days: 14
+          path: build-ci/mobile-tests.log

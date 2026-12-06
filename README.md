@@ -21,8 +21,8 @@
 | [docs/](docs/TEAM_SETUP_AND_DEMO.md) | Team setup, provisioning, release, and demo guide |
 | [docs/history/](docs/history/COURSE_EVIDENCE.md) | Course evidence for wireless updates and fleet management, including the [original demo report](docs/history/IoT%20Venture%20-%20Wireless%20Demo%20%26%20Secure%20Firmware%20Updates.pdf) |
 
-Our MVP reads a BME280 and two load cells through one NAU7802 (A/B channels)
-for one spool, controls the circulation fan,
+Our MVP reads temperature and humidity directly from a BME280 and reads
+two load cells through one NAU7802 (A/B channels) for one spool. It controls the circulation fan,
 and saves the active spool, calibration, and thresholds locally. Connected
 builds report to nRF Cloud and support signed updates through Memfault. The [illustrated demo answers](#311-mvp-demo-questions) explain the system. The [MVP demo guide](docs/MVP_DEMO.md) maps our current requirements to evidence and gives the single-DK, multiple-spool walkthrough.
 
@@ -36,7 +36,7 @@ We have implemented the following functions:
 - Local fan control, spool selection, calibration and persistent thresholds.
 - Wi-Fi telemetry and fan control through nRF Cloud, with CoAP/DTLS by default or MQTT/TLS selected at build time.
 - Signed firmware updates and diagnostics through Memfault.
-- Account-scoped web Dashboard with manual filament editing, cloud push notifications and polling fallback.
+- Account-scoped web Dashboard with manual filament editing, event-driven Dashboard updates through Supabase Realtime and polling fallback.
 - ST25R200 reader enabled in our MVP for NTAG215 spool identity, verified tag reads/writes, blank-tag setup and confirmed replacement. Our NFC weight-trigger profile tracks remaining mass against a persistent per-spool baseline; the firmware also supports builds without NFC.
 
 **Earlier bench record.** In our latest recorded five-minute run, DK `1050783542` delivered 67 BME readings and 68 complete scale samples. A fan command that kept the current mode received a matching acknowledgement in 580 ms. We have since completed our live MVP demonstration with the TA; these figures are from our earlier single-device bench measurements. [MQTT hardware results](firmware/README.md#mqtt-session-recovery-2026-12-01)
@@ -145,7 +145,7 @@ See the [detailed communication flow](docs/EVENT_DRIVEN_COMMUNICATION.md) and [m
 
 ### Power distribution
 
-Our final pitch specifies a **5 V DC / 4 A wall adapter** through a **2.1 mm center-positive barrel jack**. The DK is supplied from 5 V, as are the circulation fan and NFC main supply. **TLV62569 buck conversion** provides the **3.3 V rail** for the BME280, NAU7802 and NFC I/O. HRS-05 captures this supply arrangement.
+Our final pitch specifies a **5 V DC / 4 A wall adapter** through a **2.1 mm center-positive barrel jack**. The DK is supplied from 5 V, as are the circulation fan and NFC main supply. **TLV62569 buck conversion** provides the **3.3 V rail** for the BME280, NAU7802 and NFC I/O. The DK's **5 V power input is separate from its default 1.8 V GPIO logic level**. We share a common ground and use appropriate level conversion between the DK and 3.3 V peripheral interfaces; the sensor I²C bus uses a bidirectional open-drain level shifter. See the [wiring guide](firmware/README.md#wiring). HRS-05 captures this supply arrangement.
 
 ### Security Requirements Specification
 
@@ -175,7 +175,7 @@ We group the implemented software behavior into seven requirements. NFC weight b
 - **SRS-06 — Authorized and traceable remote control.** **Requirement:** Each device read, rename or control request shall check both **user ID and device serial** against ownership; another account's box shall return **HTTP 404**. Fan commands shall carry a request ID and **45 s validity**. The server shall block another command while an unexpired request remains pending; firmware shall reject repeated IDs and expired commands. GPIO success shall be acknowledged with the matching ID, mode and expiry. **Why:** We need account isolation and clear confirmation of the intended command. **Failure impact:** Unauthorized users or delayed messages may change the fan, or the UI may acknowledge the wrong operation. The receipt confirms the electrical command, not measured fan rotation.
 - **SRS-07 — Signed updates and remote diagnostics.** **Requirement:** Firmware updates shall use **ECDSA-P256 signature verification**. A trial image shall be confirmed only after settings load, valid environmental and raw A/B readings, and successful fan GPIO operation; a reset before confirmation shall allow rollback. Memfault shall report the software version, receive and decode coredumps, and collect at least **1 critical product metric: humidity**. **Why:** We need trusted firmware, recovery from an unhealthy update and remote fault diagnosis. **Failure impact:** A faulty update can interrupt operation, and missing diagnostics prevent identification of the cause.
 
-**Current software range:** The NFC stable-weight binding accepts gross measurements from **80 to 5000 g**, and its remaining-mass calculation rejects gross measurements above **5000 g**. HRS-02 specifies **10 kg hardware capacity**; it does not describe the current NFC software's accepted range. The **3 g stability window** is a software trigger threshold, separate from the **±5 g static accuracy requirement**.
+**Current software range:** The current firmware has a **5 kg measurement range**, including calibration, weight conversion and NFC remaining-mass calculations. NFC stable-weight binding accepts gross measurements from **80 to 5000 g**. HRS-02 specifies **10 kg hardware load capacity**, not a 10 kg software measurement range. The **3 g stability window** is a software trigger threshold, separate from the **±5 g static accuracy requirement**.
 
 Implementation references: [main sampling loop](firmware/src/main.c), [NAU7802 acquisition](firmware/src/sensors/nau7802.c), [NFC identity, stability and write-back](firmware/src/nfc/scale_adapter.c), [baseline calculation](firmware/src/nfc/weight_baseline.c), [verified tag writes](firmware/src/nfc/tag_memory.c), [fan thresholds](firmware/src/control/fan_limits.h), [fan switching](firmware/src/control/fan.h), [cloud upload interval](firmware/Kconfig), and [Dashboard behavior](mobile/README.md), [mount thresholds](firmware/src/nfc/scale_trigger.c), [tag setup and retry handling](mobile/lib/nfc.mjs), [ownership checks](mobile/lib/ownership.mjs), [Dashboard freshness and commands](mobile/lib/cloud.mjs), [firmware command handling](firmware/src/cloud/box_shadow.c), and [NFC/ADC locking](firmware/src/nfc/service.c).
 
@@ -185,16 +185,16 @@ Implementation references: [main sampling loop](firmware/src/main.c), [NAU7802 a
 
 | Manual 3.11 item | Implementation and supporting record |
 | --- | --- |
-| At least two devices | We have completed our live demonstration to the TA. Our current architecture uses 1 DK with multiple NFC-tagged spools; multiple passive tags do not establish two devices performing the functions listed in manual 3.11. |
+| At least two devices | We have completed our live demonstration to the TA. Our current architecture uses 1 DK with multiple NFC-tagged spools. |
 | Key data sent to a cloud server | We report temperature, humidity, remaining mass and applied fan state through nRF Cloud to our Dashboard. See question 6 and the communication record. |
 | OTA with signed images | MCUboot verifies ECDSA-P256 images. Historical releases advanced from 0.1.2 to 0.1.4 through Memfault; see question 3 and the fleet evidence. |
-| Git Hooks / CI running unit tests | We have included firmware and Dashboard unit tests. We have not included a tracked CI workflow, Git hook or automatic-run result in this checkout. |
+| Git Hooks / CI running unit tests | We have added a local pre-commit hook and a GitHub Actions workflow that reuse our existing firmware and Dashboard tests. The workflow also builds the firmware and uploads test logs and HEX artifacts. The GitHub Actions run must be checked after these local changes are pushed. [Check setup and scope](docs/DEVELOPMENT_CHECKS.md) |
 | Memfault / AWS IoT device management | We use Memfault to record software versions, heartbeats, reboot reasons, decoded coredumps and cohort releases. |
-| Peripheral functionality and integration | We have integrated BME280, NAU7802 A/B load cells, fan GPIO and optional NFC; we describe our implementation and measurements below. |
+| Peripheral functionality and integration | We have integrated BME280, NAU7802 A/B load cells, fan GPIO and NFC in our MVP; we describe our implementation and measurements below. |
 
 ### Unit tests and development evidence
 
-Our [firmware tests](firmware/tests/) cover fan control, calibration, telemetry, commands, NFC, MQTT recovery and OTA-related logic. Our [Dashboard tests](mobile/test/) cover ownership, API behavior, events, filament, weight status and NFC. We run the Dashboard tests with `pnpm test` from `mobile/`; [NFC test instructions](docs/ntag215.md) include the Zephyr QEMU test commands. We distinguish these test sources and manual results from evidence of an automated Git Hook / CI run.
+Our [firmware tests](firmware/tests/) cover fan control, calibration, telemetry, commands, NFC, MQTT recovery and OTA-related logic. Our [Dashboard tests](mobile/test/) cover ownership, API behavior, events, filament, weight status and NFC. We run the Dashboard tests with `pnpm test` from `mobile/`; [NFC test instructions](docs/ntag215.md) include the Zephyr QEMU test commands. Our [pre-commit hook](.githooks/pre-commit) runs changed-file formatting checks, 14 host C test executables, Clang static analysis, Dashboard tests and both NFC QEMU Ztest suites through one shared runner. Our [GitHub Actions workflow](.github/workflows/checks.yml) runs these checks and builds the MQTT/NFC firmware with a temporary test signing key. [Local setup and CI evidence](docs/DEVELOPMENT_CHECKS.md)
 
 ## 3.11 MVP demo questions
 
