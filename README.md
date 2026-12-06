@@ -21,13 +21,15 @@
 | [docs/](docs/TEAM_SETUP_AND_DEMO.md) | Team setup, provisioning, release, and demo guide |
 | [docs/history/](docs/history/COURSE_EVIDENCE.md) | Course evidence for wireless updates and fleet management, including the [original demo report](docs/history/IoT%20Venture%20-%20Wireless%20Demo%20%26%20Secure%20Firmware%20Updates.pdf) |
 
-The MVP reads a BME280 and two load cells through one NAU7802 (A/B channels)
+Our MVP reads a BME280 and two load cells through one NAU7802 (A/B channels)
 for one spool, controls the circulation fan,
 and saves the active spool, calibration, and thresholds locally. Connected
 builds report to nRF Cloud and support signed updates through Memfault. The [illustrated demo answers](#311-mvp-demo-questions) explain the system. The [MVP demo guide](docs/MVP_DEMO.md) maps requirements to evidence and gives the two-box walkthrough.
 
 
 ## Implemented functions
+
+We have implemented the following functions:
 
 - BME280 temperature and humidity sensing.
 - Two load cells on NAU7802 channels A/B, independently calibrated and summed for one spool.
@@ -37,7 +39,7 @@ builds report to nRF Cloud and support signed updates through Memfault. The [ill
 - Account-scoped web Dashboard with manual filament editing, cloud push notifications and polling fallback.
 - Optional ST25R200 reader for NTAG215 spool identity, verified tag reads/writes, blank-tag setup and confirmed replacement. The optional scale adapter tracks remaining mass against a persistent per-spool baseline.
 
-**Earlier bench record.** In the latest recorded five-minute run, DK `1050783542` delivered 67 BME readings and 68 complete scale samples. A fan command that kept the current mode received a matching acknowledgement in 580 ms. The live MVP demonstration has since been completed with the TA; these figures remain the earlier single-device bench measurements. [MQTT hardware results](firmware/README.md#mqtt-session-recovery-2026-12-01)
+**Earlier bench record.** In our latest recorded five-minute run, DK `1050783542` delivered 67 BME readings and 68 complete scale samples. A fan command that kept the current mode received a matching acknowledgement in 580 ms. We have since completed our live MVP demonstration with the TA; these figures are from our earlier single-device bench measurements. [MQTT hardware results](firmware/README.md#mqtt-session-recovery-2026-12-01)
 
 See [firmware setup](firmware/README.md) for wiring, calibration and Wi-Fi configuration,
 and [dashboard setup](mobile/README.md) for accounts and device assignment.
@@ -46,16 +48,16 @@ and [dashboard setup](mobile/README.md) for accounts and device assignment.
 
 ### Product Function
 
-DrySpool is a proposed connected filament-storage system that monitors remaining filament and alerts users when supplies run low. It measures temperature and humidity and automatically controls a dehumidification module to reduce moisture in the enclosure. RFID/NFC links spools to inventory records, and a dashboard brings together filament, environment, and device status for makerspace users and staff.
+We are developing DrySpool, a connected filament-storage system that monitors remaining filament and alerts users when supplies run low. It measures temperature and humidity and automatically controls a dehumidification module to reduce moisture in the enclosure. RFID/NFC links spools to inventory records, and a dashboard brings together filament, environment, and device status for makerspace users and staff.
 
 ### Target Market & Demographics
 
 - **Users:** Students, makers, and staff sharing 3D printers in university laboratories and makerspaces.
 - **Purchasers:** Laboratory or makerspace managers responsible for filament supplies and equipment maintenance.
 - **Initial market:** U.S. higher-education printing laboratories and makerspaces, with stakeholder outreach in the Philadelphia area.
-- **Pitch planning estimates:** TAM $68M, SAM $33M and SOM $325K, as reported in the team's updated pitch. These are market-sizing assumptions, not measured revenue or committed orders.
-- **Proposed pricing:** $179 hardware, with an optional Pro subscription at $4.99 per month, as reported in the team's updated pitch.
-- **Competitors:** [SpoolEase](https://www.spoolease.io/docs/full-guide/spool-weight-tracking) addresses filament tracking, and [SpoolSense](https://spoolsense.org/) uses NFC for spool identification. DrySpool proposes combining inventory monitoring, humidity control, and shared-space alerts.
+- **Pitch planning estimates:** TAM $68M, SAM $33M and SOM $325K, as presented in our updated pitch. These are market-sizing assumptions, not measured revenue or committed orders.
+- **Proposed pricing:** $179 hardware, with an optional Pro subscription at $4.99 per month, as presented in our updated pitch.
+- **Competitors:** [SpoolEase](https://www.spoolease.io/docs/full-guide/spool-weight-tracking) addresses filament tracking, and [SpoolSense](https://spoolsense.org/) uses NFC for spool identification. We aim to combine inventory monitoring, humidity control, and shared-space alerts.
 
 ### Stakeholders
 
@@ -64,7 +66,7 @@ DrySpool is a proposed connected filament-storage system that monitors remaining
 | **Tex Kang**                       | **UPenn makerspace contact** | Filament handling, useful alerts, and staff/student workflows. |
 | **Hive76 staff member or manager** | **Hive76 community hackerspace** | Shared inventory, spool identification, and maintenance needs. |
 
-Team-reported conversations indicate interest in remaining-filament alerts, humidity-related functions, and RFID identification. These are preliminary qualitative inputs; prototype feedback and willingness to pay remain to be established.
+Our stakeholder conversations indicated interest in remaining-filament alerts, humidity-related functions, and RFID identification. We use this preliminary qualitative feedback to guide development and still need to validate prototype feedback and willingness to pay.
 
 ### System-Level Diagrams
 
@@ -82,43 +84,52 @@ Wireless data paths:
 
 ### Security Requirements Specification
 
-- **SEC-01:** Devices shall accept only trusted, signed firmware updates and handle failed updates safely.
-- **SEC-02:** Private signing keys and service credentials shall remain outside the public repository.
-- **SEC-03:** Network services shall use authenticated access and protected communication, including TLS certificate verification for cloud connections.
+- **SEC-01:** Our devices shall accept only trusted, signed firmware updates and handle failed updates safely.
+- **SEC-02:** Our private signing keys and service credentials shall remain outside the public repository.
+- **SEC-03:** Our network services shall use authenticated access and protected communication, including TLS certificate verification for cloud connections.
 
 ### Hardware Requirements Specification
 
-The following requirements preserve the original project scope. They are design requirements, not a claim that every target has been verified. Current hardware uses BME280 sensing, two load cells on one NAU7802, fan control, and an optional ST25R200/NTAG215 interface.
+We define our hardware requirements below, including measurable criteria, their purpose and the impact of failure.
 
-- **HRS-01:** The system shall use course-compatible Nordic hardware and wireless connectivity, with at least two working devices at MVP and four at final.
-- **HRS-02:** The hardware shall support remaining-filament estimation for the selected spool and feeding setup, with calibration and observed accuracy documented.
-- **HRS-03:** The system shall measure temperature and humidity and support controlled moisture removal. Environmental sensing and control may be shared across spools where practical.
-- **HRS-04:** The hardware shall provide suitable power, compatible interfaces, and external Flash for firmware-update staging.
+- **HRS-01 — One controller, multiple tagged spools.** **Criterion:** Our system shall use **1 nRF7002 DK** to identify and manage multiple spools, each equipped with **1 NTAG215 NFC tag with a 7-byte UID**, read and written through our **ST25R200 reader**. The box shall identify the currently mounted spool and associate its readings with that spool's record. **Why:** We need to reuse one controller and weighing platform across different spools while maintaining separate inventory records. **Failure impact:** Incorrect identification associates measurements with the wrong spool and makes inventory records unreliable.
+- **HRS-02 — Spool capacity and weighing accuracy.** **Criterion:** Each box shall support **1 mounted spool with a total mass up to 10 kg (spool body plus filament)**, using **2 load cells on channels A/B of 1 NAU7802**, with a **static weighing accuracy of ±5 g when the spool is stationary**. Both channels shall be independently calibrated, and a total shall be accepted only when **both channels are valid**. **Why:** We need both supports to contribute to the total spool mass, with a 10 kg hardware capacity and ±5 g static error limit for remaining-filament estimation. **Failure impact:** Overloading the platform or exceeding the ±5 g static weighing error limit makes the remaining-filament estimate unreliable; an invalid channel prevents a valid total.
+- **HRS-03 — Environment sensing and fan actuation.** **Criterion:** Each box shall provide **2 environmental measurements (temperature and relative humidity)** from its BME280 and **1 controllable fan output**. We shall verify physical fan start and stop against the GPIO command. **Why:** Our local humidity-control loop needs a humidity input and a working actuator. **Failure impact:** Invalid humidity prevents valid feedback control; a disconnected or stalled fan prevents circulation even if the command is acknowledged. We do not have fan-speed feedback.
+- **HRS-04 — Enclosure and spool dimensions.** **Criterion:** Our enclosure shall accommodate **1 spool with an outer diameter up to approximately 250 mm and a width up to approximately 100 mm**, with clearance for rotation on the rollers without contact with the enclosure or wiring. We use a **200 mm** reference spool diameter plus approximately **50 mm** of additional diameter capacity; Bambu Lab's [PLA Basic technical data sheet](https://store.bblcdn.com/s7/default/3df0c03989c349d082e758e5d62c813b/Bambu_PLA_Basic_Technical_Data_Sheet_bf3411ce-be39-4db7-9669-1b4671d2196b.pdf) lists a **200 mm diameter and 67 mm width**. **Why:** We need room for common spool formats and larger spools within this dimensional envelope. **Failure impact:** An oversized spool cannot fit or rotate freely, causing feeding interference and disturbing weighing. Both the dimensional limits and HRS-02's mass limit apply.
+- **HRS-05 — Power distribution.** **Criterion:** Our system shall use an external **5 V DC, 4 A rated adapter**. The DK shall be powered from the **5 V supply**, while buck converters shall provide regulated **3.3 V rails** for the components requiring 3.3 V. The system shall remain powered without unintended resets when the fan and other peripherals operate. **Why:** We need the appropriate supply voltage for each component and stable operation under changing loads. **Failure impact:** Incorrect voltage or supply droop can reset the DK, interrupt sensor/NFC communication or stop fan control.
 
 ### Software Requirements Specification
 
-- **SRS-01:** Firmware shall use Zephyr / NCS 3.4.x, and each team member shall be able to build and flash the common project.
-- **SRS-02:** The system shall associate readings with the correct spool, support manual identification with implemented optional NTAG215 NFC assistance, and handle spool replacement and unavailable data clearly.
-- **SRS-03:** The system shall display filament, environment, and device status on a dashboard and provide basic local alerts. Thresholds and update intervals may be adjusted during testing.
-- **SRS-04:** The system shall control humidity using sensor feedback, handle maintenance and sensor faults, and retain essential local functions during network loss.
-- **SRS-05:** The system shall support signed wireless updates and course-required cloud diagnostics, including software versions, core dumps, and critical data. Development shall include peripheral-driver TDD and the required CI checks.
+We group the implemented software behavior into seven requirements. NFC weight binding and automatic write-back apply to the `CONFIG_DRYSPOOL_NFC_WEIGHT_TRIGGER` profile.
+
+- **SRS-01 — Sensor sampling and valid measurements.** **Requirement:** Each loop shall read temperature, humidity and both weight channels. Each weight channel shall discard **1 pending conversion** and average **5 fresh conversions**. After processing, the loop shall wait **2 s**, with early wake-up allowed for NFC identification; acquisition and processing add to the cycle time. A failed weight channel shall prevent a new valid total. During ADC acquisition, NFC RF shall be paused under mutual exclusion; if the quiet window cannot be acquired, weighing shall be deferred. **Why:** We need consistent measurements without partial values or conflicting radio operations. **Failure impact:** Incorrect or stale measurements can distort remaining mass and control decisions.
+- **SRS-02 — Spool detection and weight binding.** **Requirement:** A valid gross load of **80 g or more** shall trigger mounting from the unmounted state; **20 g or less** shall release the binding. A changed **7-byte UID** shall suspend the previous binding and require **2 matching scans at least 100 ms apart**. Binding shall use **3 valid weight observations within 3 g of a common anchor**, with gaps no longer than **6 s**. We shall restore that UID's compatible baseline or create a new one, preserving sensor calibration. Remaining mass shall be gross minus known empty-spool mass, or initial remaining mass plus the change from baseline gross mass. **Why:** We need each reading associated with the correct, stably mounted spool. **Failure impact:** A transient load or wrong baseline can corrupt the remaining-mass estimate.
+- **SRS-03 — NFC updates, tag reuse and persistence.** **Requirement:** With stable weight and a freshly confirmed in-range tag, regular automatic writes shall require a **60 s interval** and at least **2 g change**; reacquired contact may trigger reconciliation at **3 g change**. Writes shall check the UID and verify the result by reading it back. Blank-tag setup shall accept **1–5000 g** initial filament mass; explicit same-UID tag reuse shall accept **0–5000 g**, no greater than nominal capacity. Ordinary metadata edits shall preserve remaining mass. Calibration and saved thresholds shall persist across restart; replacing a tag shall invalidate only its own baseline. Pending-write and reset records shall support same-UID recovery after interruption. **Why:** We need portable spool records without accidental resets or cross-spool changes. **Failure impact:** Failed or misdirected writes can lose inventory accuracy or damage another spool's record.
+- **SRS-04 — Local humidity control.** **Requirement:** We shall provide **On, Off and Auto** modes. Auto shall switch on at the upper RH limit, off at the lower limit and retain its state between them. Off/on limits shall be **30/40% RH** for an unknown material, **25/30%** for PLA/ABS/ASA and **15/20%** for PETG/TPU/PC/PVA. Saved custom thresholds shall override the material policy. Invalid humidity shall request fan-off in Auto; local sensing and control shall continue without Wi-Fi. **Why:** We need material-specific control without rapid switching or cloud dependence. **Failure impact:** Wrong limits or invalid inputs can cause inappropriate or unstable fan operation.
+- **SRS-05 — Cloud reporting and fresh Dashboard data.** **Requirement:** We shall report **temperature, humidity, remaining mass and applied fan state**, retaining sensor timestamps independently of command acknowledgements. Valid sensor history shall upload at the default **60 s interval**. The visible Dashboard shall refresh on events, check after **15 s of event silence**, and use **5 s fallback polling** without subscriptions. A sample age of **45 s or more** shall mark the box offline and disable remote fan controls. Last recorded weight may remain visible with its original timestamp but shall not be marked live. **Why:** We need users to distinguish current data from stale or unavailable values. **Failure impact:** Old measurements may be mistaken for current inventory or environmental conditions.
+- **SRS-06 — Authorized and traceable remote control.** **Requirement:** Each device read, rename or control request shall check both **user ID and device serial** against ownership; another account's box shall return **HTTP 404**. Fan commands shall carry a request ID and **45 s validity**. The server shall block another command while an unexpired request remains pending; firmware shall reject repeated IDs and expired commands. GPIO success shall be acknowledged with the matching ID, mode and expiry. **Why:** We need account isolation and clear confirmation of the intended command. **Failure impact:** Unauthorized users or delayed messages may change the fan, or the UI may acknowledge the wrong operation. The receipt confirms the electrical command, not measured fan rotation.
+- **SRS-07 — Signed updates and remote diagnostics.** **Requirement:** Firmware updates shall use **ECDSA-P256 signature verification**. A trial image shall be confirmed only after settings load, valid environmental and raw A/B readings, and successful fan GPIO operation; a reset before confirmation shall allow rollback. Memfault shall report the software version, receive and decode coredumps, and collect at least **1 critical product metric: humidity**. **Why:** We need trusted firmware, recovery from an unhealthy update and remote fault diagnosis. **Failure impact:** A faulty update can interrupt operation, and missing diagnostics prevent identification of the cause.
+
+**Current software range:** The NFC stable-weight binding accepts gross measurements from **80 to 5000 g**, and its remaining-mass calculation rejects gross measurements above **5000 g**. HRS-02 specifies **10 kg hardware capacity**; it does not describe the current NFC software's accepted range. The **3 g stability window** is a software trigger threshold, separate from the **±5 g static accuracy requirement**.
+
+Implementation references: [main sampling loop](firmware/src/main.c), [NAU7802 acquisition](firmware/src/sensors/nau7802.c), [NFC identity, stability and write-back](firmware/src/nfc/scale_adapter.c), [baseline calculation](firmware/src/nfc/weight_baseline.c), [verified tag writes](firmware/src/nfc/tag_memory.c), [fan thresholds](firmware/src/control/fan_limits.h), [fan switching](firmware/src/control/fan.h), [cloud upload interval](firmware/Kconfig), and [Dashboard behavior](mobile/README.md), [mount thresholds](firmware/src/nfc/scale_trigger.c), [tag setup and retry handling](mobile/lib/nfc.mjs), [ownership checks](mobile/lib/ownership.mjs), [Dashboard freshness and commands](mobile/lib/cloud.mjs), [firmware command handling](firmware/src/cloud/box_shadow.c), and [NFC/ADC locking](firmware/src/nfc/service.c).
 
 ## MVP demonstration and submission status
 
-**The team has completed the live MVP demonstration to the TA.** This status was confirmed by the team for this submission. The retained bench logs below document earlier engineering measurements; they are not a replacement for the live demonstration or a claim of a TA grade.
+**We have completed our live MVP demonstration to the TA.** We retain our earlier bench measurements below as supporting engineering records.
 
 | Manual 3.11 item | Implementation and supporting record |
 | --- | --- |
-| At least two devices | The live MVP demonstration is complete. Earlier individual records identify DKs 1050794921 and 1050783542; a dated, item-by-item two-device checkoff is not stored in this repository. |
-| Key data sent to a cloud server | Temperature, humidity, remaining mass and applied fan state are reported through nRF Cloud to the Dashboard. See question 6 and the communication record. |
+| At least two devices | We have completed our live demonstration to the TA. Our current architecture uses 1 DK with multiple NFC-tagged spools; multiple passive tags do not establish two devices performing the functions listed in manual 3.11. |
+| Key data sent to a cloud server | We report temperature, humidity, remaining mass and applied fan state through nRF Cloud to our Dashboard. See question 6 and the communication record. |
 | OTA with signed images | MCUboot verifies ECDSA-P256 images. Historical releases advanced from 0.1.2 to 0.1.4 through Memfault; see question 3 and the fleet evidence. |
-| Git Hooks / CI running unit tests | Firmware and Dashboard unit tests are present. This checkout does not contain a tracked CI workflow or Git hook, or an automatic-run result; that evidence is not asserted here. |
-| Memfault / AWS IoT device management | Memfault records software versions, heartbeats, reboot reasons, decoded coredumps and cohort releases. |
-| Peripheral functionality and integration | BME280, NAU7802 A/B load cells, fan GPIO and optional NFC are integrated; the current implementation and retained measurements are described below. |
+| Git Hooks / CI running unit tests | We have included firmware and Dashboard unit tests. We have not included a tracked CI workflow, Git hook or automatic-run result in this checkout. |
+| Memfault / AWS IoT device management | We use Memfault to record software versions, heartbeats, reboot reasons, decoded coredumps and cohort releases. |
+| Peripheral functionality and integration | We have integrated BME280, NAU7802 A/B load cells, fan GPIO and optional NFC; we describe our implementation and measurements below. |
 
 ### Unit tests and development evidence
 
-[Firmware tests](firmware/tests/) cover fan control, calibration, telemetry, commands, NFC, MQTT recovery and OTA-related logic. [Dashboard tests](mobile/test/) cover ownership, API behavior, events, filament, weight status and NFC. The documented Dashboard command is `pnpm test` from `mobile/`; [NFC test instructions](docs/ntag215.md) include the Zephyr QEMU test commands. Test-source availability and manual test results are distinct from a recorded Git Hook / CI run.
+Our [firmware tests](firmware/tests/) cover fan control, calibration, telemetry, commands, NFC, MQTT recovery and OTA-related logic. Our [Dashboard tests](mobile/test/) cover ownership, API behavior, events, filament, weight status and NFC. We run the Dashboard tests with `pnpm test` from `mobile/`; [NFC test instructions](docs/ntag215.md) include the Zephyr QEMU test commands. We distinguish these test sources and manual results from evidence of an automated Git Hook / CI run.
 
 ## 3.11 MVP demo questions
 
@@ -128,7 +139,7 @@ A DrySpool box stays beside a printer and needs to report after the user leaves.
 
 ### 2. How do we secure a box, its data and its updates?
 
-A user signs in through Supabase Auth. Before reading a box or sending it a command, the Dashboard server checks both the signed-in user ID and the requested box serial against the ownership table. An owner mismatch stops the request before it reaches nRF Cloud. Each DK authenticates separately using its own credentials. The cloud webhook checks a routing token, and Supabase row-level security limits change notifications to the owner. The firmware signing key stays with the release team; MCUboot uses its trusted public key on the DK. [Ownership checks](mobile/lib/ownership.mjs) · [Webhook](mobile/app/api/webhooks/nrfcloud/route.js) · [Realtime access policy](mobile/db/002_device_events.sql)
+A user signs in through Supabase Auth. Before reading a box or sending it a command, the Dashboard server checks both the signed-in user ID and the requested box serial against the ownership table. An owner mismatch stops the request before it reaches nRF Cloud. Each DK authenticates separately using its own credentials. The cloud webhook checks a routing token, and Supabase row-level security limits change notifications to the owner. We keep the firmware signing key within our release team; MCUboot uses its trusted public key on the DK. [Ownership checks](mobile/lib/ownership.mjs) · [Webhook](mobile/app/api/webhooks/nrfcloud/route.js) · [Realtime access policy](mobile/db/002_device_events.sql)
 
 ![Security checks for user requests, DK connections, cloud notifications and firmware updates](image/mvp/security.svg)
 
@@ -144,11 +155,11 @@ The 896 KiB internal primary slot begins at `0x10000` and contains 128 KiB for t
 
 ### 4. How did we use closed-loop AI development?
 
-We gave the coding agent a measurable task: switch the BME280 to forced sampling and determine whether the box used less power. After it changed and built the firmware, UART showed the readings, a logic analyzer verified the sensor response at address `0x77` (chip ID `0x60`), and a PPK2 measured current at the whole-board input. In one matched five-minute pair at 3.6 V, mean current went from **18.426 mA to 18.086 mA**. With the first 30 seconds excluded, the difference fell to **0.44%**, and the forced run showed two initializations. That evidence supports repeating the experiment before claiming a battery-life improvement. The product itself uses a separate local control loop: in Auto, high humidity turns the fan on, low humidity turns it off, and the gap between thresholds prevents rapid switching. [Power comparison](https://github.com/ese5180/f26-t06-dry-spool/blob/485eb22f634df05601945d82f9ee3391cc624f21/GeneratedFiles/bme-power/long-comparison.json) · [Fan control logic](firmware/src/control/fan.h)
+We gave the coding agent a measurable task: switch the BME280 to forced sampling and determine whether the box used less power. After it changed and built the firmware, UART showed the readings, a logic analyzer verified the sensor response at address `0x77` (chip ID `0x60`), and a PPK2 measured current at the whole-board input. In one matched five-minute pair at 3.6 V, mean current went from **18.426 mA to 18.086 mA**. With the first 30 seconds excluded, the difference fell to **0.44%**, and the forced run showed two initializations. We need to repeat the experiment before claiming a battery-life improvement. The product itself uses a separate local control loop: in Auto, high humidity turns the fan on, low humidity turns it off, and the gap between thresholds prevents rapid switching. [Power comparison](https://github.com/ese5180/f26-t06-dry-spool/blob/485eb22f634df05601945d82f9ee3391cc624f21/GeneratedFiles/bme-power/long-comparison.json) · [Fan control logic](firmware/src/control/fan.h)
 
 ### 5. How do we manage a fleet with Memfault?
 
-An engineer can select a device and see its software version, heartbeat metrics and reboot reasons. After a fault, a flash-backed coredump can survive reboot and upload over HTTPS. Memfault uses symbols from the matching firmware build to show the failing stack. We also activate signed releases by cohort. In our recorded canary test, the single device in `deepa-test` advanced from **0.1.2 → 0.1.3 → 0.1.4**, while devices in `default` kept their release. [Fleet evidence and screenshots](docs/history/COURSE_EVIDENCE.md#fleet-management-with-memfault-311)
+We use Memfault to select a device and inspect its software version, heartbeat metrics and reboot reasons. After a fault, a flash-backed coredump can survive reboot and upload over HTTPS. Memfault uses symbols from the matching firmware build to show the failing stack. We also activate signed releases by cohort. In our recorded canary test, the single device in `deepa-test` advanced from **0.1.2 → 0.1.3 → 0.1.4**, while devices in `default` kept their release. [Fleet evidence and screenshots](docs/history/COURSE_EVIDENCE.md#fleet-management-with-memfault-311)
 
 ![Parallel Memfault workflows for device diagnostics and cohort-based firmware rollout](image/mvp/fleet-management.svg)
 
@@ -158,21 +169,21 @@ The DK timestamps each sample and tracks its validity. It publishes current meas
 
 ![Data flow among the DK, nRF Cloud, Vercel, Supabase and the browser, including a fan command and its acknowledgement](image/mvp/data-flow.svg)
 
-For **On**, **Off** or **Auto**, the server writes a desired mode with a request ID and expiry. The DK receives the change, applies the GPIO and reports the matching ID. That receipt confirms the electrical command. During the demo, show the physical fan as well. Sensor timestamps advance on new samples, so acknowledging a fan command cannot make an old humidity reading look fresh. [Fan worker](firmware/src/control/fan_worker.c) · [Shadow reporting](firmware/src/cloud/box_shadow.c)
+For **On**, **Off** or **Auto**, the server writes a desired mode with a request ID and expiry. The DK receives the change, applies the GPIO and reports the matching ID. That receipt confirms the electrical command. We check physical fan motion separately from the electrical acknowledgement. Sensor timestamps advance on new samples, so acknowledging a fan command cannot make an old humidity reading look fresh. [Fan worker](firmware/src/control/fan_worker.c) · [Shadow reporting](firmware/src/cloud/box_shadow.c)
 
 ## Earlier course work and supporting evidence
 
 ### Wireless and signed FOTA foundation (3.5)
 
-The common Zephyr/NCS firmware integrates Wi-Fi telemetry, MCUboot, external QSPI staging and Memfault release management. Earlier hardware verification demonstrated a signed 0.1.0-to-0.1.1 update, confirmation and persistence after reset. The current sensor backend reads physical BME280 and NAU7802 devices. See the [full wireless and fleet evidence](docs/history/COURSE_EVIDENCE.md).
+Our common Zephyr/NCS firmware integrates Wi-Fi telemetry, MCUboot, external QSPI staging and Memfault release management. In our earlier hardware verification, we demonstrated a signed 0.1.0-to-0.1.1 update, confirmation and persistence after reset. The current sensor backend reads physical BME280 and NAU7802 devices. See the [full wireless and fleet evidence](docs/history/COURSE_EVIDENCE.md).
 
 ### Closed-loop AI development (3.7)
 
-Question 4 preserves the measured BME280 forced-sampling experiment, UART and logic-analyzer checks, and PPK2 power comparison. The measured 0.44% difference after excluding startup is not treated as a validated battery-life improvement. The linked raw comparison is the retained supporting record.
+In question 4, we describe our BME280 forced-sampling experiment, UART and logic-analyzer checks, and PPK2 power comparison. We do not treat the measured 0.44% difference after excluding startup as a validated battery-life improvement. We link the raw comparison as supporting evidence.
 
 ### Fleet-management results
 
-Historical hardware evidence records cohort-isolated OTA 0.1.2 to 0.1.3 to 0.1.4, a decoded assert coredump, reboot reasons and heartbeats carrying product metrics including humidity. These are historical results, not a new test run of the submission revision.
+Our earlier hardware tests recorded cohort-isolated OTA 0.1.2 to 0.1.3 to 0.1.4, a decoded assert coredump, reboot reasons and heartbeats carrying product metrics including humidity. We retain these results from earlier firmware versions; we have not rerun them for this documentation revision.
 
 ![Historical Memfault OTA releases and cohort coverage](image/fleet/ota-releases.png)
 
@@ -182,12 +193,18 @@ Historical hardware evidence records cohort-isolated OTA 0.1.2 to 0.1.3 to 0.1.4
 
 ## Enclosure
 
-![DrySpool Concept 03 concept render](image/enclosure/concept-03-render.jpg)
+We have printed and assembled our physical prototype. Our photographs below show the spool mounted on rollers inside the black enclosure frame, with the development board, breadboard and wiring installed in a separate electronics area.
 
-- **Design:** split-printed black ASA box (each part ≤ 250 mm) with a gasketed hinged lid, a front pull-out desiccant drawer and a side cover that doubles as the electronics tray.
-- **Weighing:** two Adafruit 4541 load cells under a floating spool platform with rollers, read by one NAU7802.
-- **Power and filament:** external 5 V DC adapter into a barrel jack; filament exits through a PC4-M6 fitting and PTFE tube. No heater in version 1 (fan + desiccant).
+![Assembled DrySpool prototype with filament spool and roller support](image/enclosure/prototype-spool-view.jpg)
+
+*Spool-side view of the assembled prototype, with panels open to show the internal layout.*
+
+![DrySpool prototype interior showing the development board, breadboard, wiring and spool](image/enclosure/prototype-electronics-view.jpg)
+
+*Interior view showing the electronics installation beside the spool compartment.*
+
+- **Mechanical integration:** our prototype accommodates one spool on a roller support and provides access to the electronics and wiring.
+- **Weighing system:** our firmware reads two load cells through NAU7802 A/B channels for one spool.
+- **Moisture-control design:** fan circulation with desiccant; no heater in version 1. The open-panel photographs document assembly, not enclosure sealing or measured drying performance.
 - **Roles:** Zicong Zhang (CAD and design); Deepa (test prints, fit checks, sealing tests and assembly).
-- **Details:** [docs/ENCLOSURE.md](docs/ENCLOSURE.md) · CAD repository: [dryspool-casework](https://github.com/zhang89-spec/dryspool-casework) (private, team access)
-
-The illustration above is the retained Concept 03 design render, not a photograph of the completed demonstration. Enclosure construction and fit-test status are recorded separately in the linked historical enclosure document.
+- **Details:** [Enclosure documentation and original design](docs/ENCLOSURE.md) · CAD repository: [dryspool-casework](https://github.com/zhang89-spec/dryspool-casework) (private, team access)

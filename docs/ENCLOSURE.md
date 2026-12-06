@@ -1,6 +1,18 @@
 # DrySpool Enclosure
 
-Historical design record from November 21, 2026: **concept stage (Concept 03)**. CAD is done in SOLIDWORKS 2026; no part has been released for printing yet.
+## Assembled prototype
+
+The enclosure has progressed from the Concept 03 design to a printed, assembled prototype. Team-provided photographs show one filament spool on rollers inside the black frame, with a development board, breadboard and wiring installed in the electronics area. The panels are open for inspection in these views.
+
+![Assembled prototype with spool and roller support](../image/enclosure/prototype-spool-view.jpg)
+
+![Interior electronics installation and spool compartment](../image/enclosure/prototype-electronics-view.jpg)
+
+These photographs document physical assembly and component placement. They do not establish enclosure sealing, drying performance or weighing accuracy.
+
+## Original Concept 03 design
+
+The following design specifications and concept render preserve the November 21, 2026 design intent. CAD was developed in SOLIDWORKS 2026; dimensions, material specifications and sealing details below are not inferred from the photographs.
 
 - CAD repository: [zhang89-spec/dryspool-casework](https://github.com/zhang89-spec/dryspool-casework) (private, team access)
 - Roles: **Zicong Zhang** – CAD and design; **Deepa** – test prints, fit checks, sealing/humidity tests and assembly
@@ -9,7 +21,7 @@ Historical design record from November 21, 2026: **concept stage (Concept 03)**.
 
 *Concept render (not a CAD screenshot). Left: internal cutaway. Top right: front pull-out desiccant drawer. Bottom right: side cover that doubles as the electronics tray.*
 
-## Design summary
+## Original design summary
 
 | Part | Design |
 | --- | --- |
@@ -40,7 +52,7 @@ Historical design record from November 21, 2026: **concept stage (Concept 03)**.
 - Fit the PC4-M6 fitting once the reordered parts arrive
 - Historical integration item: confirm the two-load-cell wiring. The current firmware now reads both NAU7802 A/B channels; see the firmware README.
 
-## Test-print log
+## Historical test-print log
 
 | Date | Part / test piece | Revision | Result | Notes |
 | --- | --- | --- | --- | --- |
