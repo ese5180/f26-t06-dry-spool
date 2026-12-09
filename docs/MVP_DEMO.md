@@ -1,4 +1,4 @@
-# 3.12 MVP demo
+# 3.11 MVP demo
 
 **Submission update:** We have completed our live MVP demonstration to the TA. This guide describes our current single-DK architecture and the requirements in the root README. The walkthrough is a repeatable operating guide; the historical bench results retain their original device IDs and measurements.
 
@@ -50,7 +50,7 @@ The IDs and titles below match the current [hardware requirements](../README.md#
 
 ## Six short answers to practice
 
-The [illustrated answers in the project README](../README.md#312-mvp-demo-questions) include four system diagrams and the flash memory map. To demonstrate an update on a physical DK, follow the [Windows OTA walkthrough](../firmware/README.md#windows-dashboard-demo-mqtt-nfc-and-scale).
+The [illustrated answers in the project README](../README.md#311-mvp-demo-questions) include four system diagrams and the flash memory map. To demonstrate an update on a physical DK, follow the [Windows OTA walkthrough](../firmware/README.md#windows-dashboard-demo-mqtt-nfc-and-scale).
 
 **1. Why Wi-Fi, and which protocol runs over it?** Each stationary box joins the site's Wi-Fi and reports directly to nRF Cloud, so the user's phone can leave. CoAP over DTLS is the default. For the push demo we build MQTT over TLS: a subscription delivers a desired-state change without waiting for the next timed check. The transport is selected at build time. Memfault diagnostics and release downloads use HTTPS in both builds. NFC-A is the short-range link to the passive spool tag. [Transport profiles](../firmware/sysbuild.cmake)
 
