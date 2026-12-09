@@ -136,6 +136,8 @@ path for diagnostics, release checks, and the payload download.
 
 ## Fleet management with Memfault (3.11)
 
+The historical branch was named `fleet-management-3.11`. In the supplied F26 public manual, fleet management is §3.6 and the MVP demo is §3.11.
+
 Shipped firmware is never perfect: bugs are found and features are added after
 devices are in makerspaces. DrySpool therefore uses Memfault, now part of
 nRF Cloud (organization `zicong-zhang`, project `default-project`), to roll out
