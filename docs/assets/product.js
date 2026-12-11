@@ -13,21 +13,16 @@ const samples = {
     fanOff: 15,
   },
 };
-const views = {
-  "prototype-spool.jpg": "White filament on rollers inside the prototype",
-  "box-side.jpg": "Side view of the actual box",
-  "box-top.jpg": "Electronics and roller assembly from above",
-};
-document.querySelectorAll("[data-view]").forEach(
-  (b) =>
-    (b.onclick = () => {
-      get("heroPhoto").src = "assets/" + b.dataset.view;
-      get("heroPhoto").alt = views[b.dataset.view];
-      document
-        .querySelectorAll("[data-view]")
-        .forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    }),
-);
+const viewButtons = document.querySelectorAll(".views button");
+for (const button of viewButtons) {
+  button.addEventListener("click", () => {
+    for (const item of viewButtons) {
+      const active = item === button;
+      item.setAttribute("aria-pressed", String(active));
+      get(item.getAttribute("aria-controls")).hidden = !active;
+    }
+  });
+}
 let filmUrl;
 get("chooseFilm").onchange = (e) => {
   const f = e.target.files[0];
@@ -92,6 +87,11 @@ for (const button of shotButtons)
     }
   });
 addEventListener("hashchange", openLinkedSection);
+for (const link of document.querySelectorAll('.features a[href^="#shot-"]')) {
+  link.addEventListener("click", () => {
+    if (link.hash === location.hash) openLinkedSection();
+  });
+}
 openLinkedSection();
 
 function setState(label, lamp) {
