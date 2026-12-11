@@ -1,5 +1,7 @@
 # DrySpool | ESE 5180 IoT Venture
 
+**Project website:** [ese5180.github.io/f26-t06-dry-spool](https://ese5180.github.io/f26-t06-dry-spool/), the complete project record with photos, results and the demo video.
+
 Connected filament storage for shared 3D printers. [Firmware and wiring](firmware/README.md) · [Dashboard setup](mobile/README.md) · [MVP demo guide](docs/MVP_DEMO.md)
 
 ## 3.1 Team Formation
