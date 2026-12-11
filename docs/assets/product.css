@@ -743,3 +743,230 @@ footer a {
     margin-top: 3px;
   }
 }
+.climate label {
+  display: block;
+  color: #b5bdb3;
+  font-size: 13px;
+}
+.climate output {
+  display: block;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 550;
+  margin: 6px 0 4px;
+}
+.climate input {
+  accent-color: #ffa277;
+  width: 100%;
+  margin: 0;
+  min-height: 24px;
+  cursor: pointer;
+}
+.fan-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #465048;
+}
+.fan-status strong {
+  font-size: 14px;
+}
+.fan-status span {
+  font-size: 12px;
+  color: #becac0;
+}
+.tag-position {
+  position: absolute;
+  top: 29%;
+  left: 67%;
+  padding: 3px 7px;
+  background: #fff7e8;
+  border: 1px solid #9e622f;
+  color: #5c341b;
+  font:
+    600 11px/1.3 "Segoe UI",
+    sans-serif;
+  border-radius: 12px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.tag-position:before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 83%;
+  height: 1px;
+  width: 17px;
+  background: #c76826;
+  transform: rotate(-35deg);
+  transform-origin: right;
+}
+.tag-position:after {
+  content: "";
+  position: absolute;
+  right: calc(83% + 12px);
+  top: calc(100% + 6px);
+  width: 6px;
+  height: 6px;
+  background: #ff9553;
+  border: 1px solid #613a28;
+  border-radius: 50%;
+}
+.air-graphic {
+  position: absolute;
+  left: 10%;
+  top: 65%;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 7px;
+  border-radius: 20px;
+  background: #ebf1e9e8;
+  color: #365849;
+  pointer-events: none;
+}
+.rotor {
+  position: relative;
+  width: 21px;
+  height: 21px;
+  display: block;
+  border-radius: 50%;
+  border: 1px solid #71907d;
+}
+.rotor i {
+  position: absolute;
+  left: 8px;
+  top: 2px;
+  width: 5px;
+  height: 8px;
+  border-radius: 90% 25%;
+  background: currentColor;
+  transform-origin: 2px 8px;
+}
+.rotor i:nth-child(2) {
+  transform: rotate(120deg);
+}
+.rotor i:nth-child(3) {
+  transform: rotate(240deg);
+}
+.air-streaks {
+  display: none;
+}
+.blowing .rotor {
+  animation: fan-turn 0.85s linear infinite;
+}
+.blowing .air-streaks {
+  display: grid;
+  gap: 3px;
+  width: 18px;
+  overflow: hidden;
+}
+.air-streaks i {
+  height: 2px;
+  width: 12px;
+  border-radius: 3px;
+  background: #548c81;
+  animation: air-move 0.95s ease-out infinite;
+}
+.air-streaks i:nth-child(2) {
+  animation-delay: -0.42s;
+}
+.air-streaks i:nth-child(3) {
+  animation-delay: -0.19s;
+}
+@keyframes fan-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes air-move {
+  from {
+    transform: translateX(-6px);
+    opacity: 0.3;
+  }
+  to {
+    transform: translateX(7px);
+    opacity: 0.95;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .blowing .rotor,
+  .blowing .air-streaks i {
+    animation: none;
+  }
+}
+.cutaways {
+  margin-top: 24px;
+}
+.cutaway-nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.cutaway-nav button {
+  border: 1px solid #bbc1b5;
+  background: transparent;
+  border-radius: 20px;
+  padding: 8px 15px;
+  font-size: 14px;
+}
+.cutaway-nav [aria-pressed="true"] {
+  background: #303b32;
+  color: white;
+  border-color: #303b32;
+}
+.cutaway {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(220px, 1fr);
+  align-items: center;
+  gap: clamp(18px, 4vw, 60px);
+  margin: 0;
+  background: #efefe8;
+  border-radius: 14px;
+  overflow: hidden;
+  padding: 10px 4% 10px 1%;
+}
+.cutaway[hidden] {
+  display: none;
+}
+.cutaway img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: contain;
+}
+.cutaway figcaption h3 {
+  margin: 8px 0 12px;
+  font-size: clamp(24px, 2.5vw, 40px);
+  letter-spacing: -0.045em;
+  line-height: 1.07;
+}
+.cutaway figcaption p {
+  line-height: 1.55;
+  max-width: 39ch;
+}
+@media (max-width: 640px) {
+  .cutaway {
+    grid-template-columns: 1fr;
+    padding: 8px 16px 20px;
+    gap: 6px;
+  }
+  .cutaway img {
+    max-height: 240px;
+  }
+  .cutaway-nav button {
+    padding: 7px 12px;
+  }
+  .tag-position {
+    font-size: 9px;
+  }
+  .fan-status {
+    align-items: flex-start;
+  }
+}

@@ -3,10 +3,14 @@ const samples = {
   pla: {
     label: "PLA · Natural white",
     color: "#e9e5d6",
+    fanOn: 30,
+    fanOff: 25,
   },
   petg: {
     label: "PETG · Cobalt blue",
     color: "#406be4",
+    fanOn: 20,
+    fanOff: 15,
   },
 };
 const views = {
@@ -47,6 +51,44 @@ addEventListener("hashchange", openLinkedSection);
 openLinkedSection();
 let current = null,
   generation = 0;
+
+// Match the Auto hysteresis in firmware/src/control/fan_limits.h and fan.h.
+const fallbackLimits = { fanOn: 40, fanOff: 30 };
+let running = false;
+function updateClimate() {
+  const humidity = get("rh").valueAsNumber;
+  const temperature = get("temp").valueAsNumber;
+  const material =
+    current && !get("mounted").hidden ? samples[current] : fallbackLimits;
+  running =
+    humidity >= material.fanOn || (running && humidity > material.fanOff);
+  get("rhValue").value = humidity + "% RH";
+  get("tempValue").value = temperature + " °C";
+  get("rh").setAttribute(
+    "aria-valuetext",
+    humidity + " percent relative humidity",
+  );
+  get("temp").setAttribute("aria-valuetext", temperature + " degrees Celsius");
+  get("airGraphic").classList.toggle("blowing", running);
+  const status = "Auto fan · " + (running ? "On" : "Off");
+  if (get("fanStatus").textContent !== status)
+    get("fanStatus").textContent = status;
+  get("fanLimits").textContent =
+    "On at " + material.fanOn + "% RH · Off at " + material.fanOff + "%";
+}
+get("rh").addEventListener("input", updateClimate);
+get("temp").addEventListener("input", updateClimate);
+updateClimate();
+const shotButtons = document.querySelectorAll("[data-shot]");
+for (const button of shotButtons)
+  button.addEventListener("click", () => {
+    for (const item of shotButtons) {
+      const selected = item === button;
+      item.setAttribute("aria-pressed", String(selected));
+      get(item.getAttribute("aria-controls")).hidden = !selected;
+    }
+  });
+
 function setState(label, lamp) {
   get("state").textContent = label;
   get("state").style.setProperty("--lamp", lamp);
@@ -56,6 +98,8 @@ function change(id) {
   const step = ++generation;
   current = id;
   get("mounted").hidden = true;
+  get("tagPosition").hidden = !id;
+  updateClimate();
   get("dot").hidden = true;
   get("weight").textContent = "—";
   get("duration").textContent = "—";
@@ -89,6 +133,7 @@ function change(id) {
     get("boxImg").src = "assets/dryspool-empty.png";
     get("mounted").src = "assets/spool-" + id + ".png";
     get("mounted").hidden = false;
+    updateClimate();
     get("boxImg").alt = s.label + " in the box";
     get("dot").hidden = false;
     get("dot").style.setProperty("--swatch", s.color);

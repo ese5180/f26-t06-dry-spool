@@ -136,6 +136,13 @@
                   src="assets/dryspool-empty.png"
                   alt="Empty DrySpool box"
                 /><img id="mounted" draggable="false" hidden alt="" />
+                <span id="tagPosition" class="tag-position" hidden
+                  >NFC tag</span
+                >
+                <div id="airGraphic" class="air-graphic" aria-hidden="true">
+                  <span class="rotor"><i></i><i></i><i></i></span
+                  ><span class="air-streaks"><i></i><i></i><i></i></span>
+                </div>
               </div>
               <p id="hint">Drop spool here</p>
               <button id="unload" class="unload" disabled>Remove spool</button>
@@ -153,8 +160,34 @@
               <div class="tile">
                 <small>Est. print time</small><b id="duration">—</b>
               </div>
-              <div class="tile"><small>Humidity</small><b>40% RH</b></div>
-              <div class="tile"><small>Temperature</small><b>21 °C</b></div>
+              <div class="tile climate">
+                <label for="rh">Humidity</label
+                ><output for="rh" id="rhValue">18% RH</output
+                ><input
+                  id="rh"
+                  type="range"
+                  min="5"
+                  max="85"
+                  value="18"
+                  aria-valuetext="18 percent relative humidity"
+                />
+              </div>
+              <div class="tile climate">
+                <label for="temp">Temperature</label
+                ><output for="temp" id="tempValue">21 °C</output
+                ><input
+                  id="temp"
+                  type="range"
+                  min="10"
+                  max="45"
+                  value="21"
+                  aria-valuetext="21 degrees Celsius"
+                />
+              </div>
+            </div>
+            <div class="fan-status">
+              <strong id="fanStatus" role="status">Auto fan · Off</strong
+              ><span id="fanLimits">On at 40% RH · Off at 30%</span>
             </div>
             <div class="profile">
               <span class="dot" id="dot" hidden></span
@@ -176,46 +209,105 @@
       </section>
       <section class="section inside" id="inside">
         <h2>Inside the box.</h2>
-        <div class="hardware-grid">
-          <figure>
+        <div class="cutaways">
+          <div class="cutaway-nav" aria-label="CAD views">
+            <button
+              type="button"
+              data-shot="assembly"
+              aria-controls="shot-assembly"
+              aria-pressed="true"
+            >
+              Assembly</button
+            ><button
+              type="button"
+              data-shot="scale"
+              aria-controls="shot-scale"
+              aria-pressed="false"
+            >
+              Weighing</button
+            ><button
+              type="button"
+              data-shot="nfc"
+              aria-controls="shot-nfc"
+              aria-pressed="false"
+            >
+              NFC</button
+            ><button
+              type="button"
+              data-shot="air"
+              aria-controls="shot-air"
+              aria-pressed="false"
+            >
+              Airflow
+            </button>
+          </div>
+          <figure class="cutaway" id="shot-assembly">
             <img
-              loading="lazy"
-              src="assets/box-front.jpg"
-              alt="Cardboard spool resting on the white rollers"
+              src="assets/r013-assembly.webp"
+              width="1120"
+              height="760"
+              alt="Three-quarter view of the R013 enclosure with the spool installed."
             />
             <figcaption>
-              <h3>Weigh the spool.</h3>
+              <span class="kicker">SolidWorks · R013</span>
+              <h3>Where the spool sits.</h3>
               <p>
-                Two load cells measure the spool on its rollers. When the empty
-                reel weight is known, subtracting it gives the filament left.
+                The spool rests on two rollers, with a separate service bay
+                alongside it. The open frame shows the filament compartment and
+                the weighing platform together.
               </p>
             </figcaption>
           </figure>
-          <figure>
+          <figure class="cutaway" id="shot-scale" hidden>
             <img
-              loading="lazy"
-              src="assets/box-wiring.jpg"
-              alt="Sensors and connections in the electronics tray"
+              src="assets/r013-scale.webp"
+              width="1120"
+              height="760"
+              alt="Exploded detail of the rollers, platform and two orange load cells underneath."
             />
             <figcaption>
-              <h3>Recognize the material.</h3>
+              <span class="kicker">SolidWorks · R013</span>
+              <h3>Follow the load.</h3>
               <p>
-                Loading a spool starts a scan. When its NFC tag passes the
-                antenna, the dashboard picks up its material and color.
+                The two rollers carry the spool. Its weight passes through the
+                floating deck to the two load cells, shown in orange. The parts
+                are spaced apart here to reveal that path.
               </p>
             </figcaption>
           </figure>
-          <figure>
+          <figure class="cutaway" id="shot-nfc" hidden>
             <img
-              loading="lazy"
-              src="assets/box-top.jpg"
-              alt="Electronics above the spool bay"
+              src="assets/r013-nfc.webp"
+              width="1120"
+              height="760"
+              alt="Exploded side view of the spool flange, orange tag marker and green reader board."
             />
             <figcaption>
-              <h3>Control the humidity.</h3>
+              <span class="kicker">SolidWorks · R013</span>
+              <h3>A tag on the spool. A reader in the box.</h3>
               <p>
-                A sensor tracks the air in the box. The fan circulates it
-                through desiccant when humidity reaches the selected limit.
+                The orange disc marks the tag position on the spool flange. The
+                green board faces it from the partition. The parts are separated
+                here so you can see the alignment. The prototype reads NTAG215
+                tags.
+              </p>
+            </figcaption>
+          </figure>
+          <figure class="cutaway" id="shot-air" hidden>
+            <img
+              src="assets/r013-air.webp"
+              width="1120"
+              height="760"
+              alt="Exploded detail of the duct, fan, desiccant packs and drawer."
+            />
+            <figcaption>
+              <span class="kicker">SolidWorks · R013</span>
+              <h3>Circulate air through desiccant.</h3>
+              <p>
+                The fan moves air through the duct and past the desiccant packs,
+                shown in amber. The drawer and fan are pulled forward in this
+                view. Relative humidity controls the fan; temperature is
+                monitored separately.
               </p>
             </figcaption>
           </figure>
