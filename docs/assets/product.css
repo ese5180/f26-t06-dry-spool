@@ -940,6 +940,33 @@ img[src$="-empty.webp"] + .installed-fan {
   line-height: 1.55;
   max-width: 39ch;
 }
+.fan-location {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 14px;
+}
+.fan-location strong { display: block; }
+.fan-location-view {
+  position: relative;
+  flex: 0 0 94px;
+}
+.fan-location-view::after {
+  content: "";
+  position: absolute;
+  /* The fan hub projects to (520, 435) in the 720px assembly view. */
+  left: 72.22%;
+  top: 60.42%;
+  transform: translate(-50%, -50%);
+  width: 14%;
+  aspect-ratio: 1;
+  border: 2px solid #dd702e;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #fff9;
+}
 @media (max-width: 640px) {
   .cutaway {
     grid-template-columns: 1fr;
