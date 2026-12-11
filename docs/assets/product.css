@@ -408,16 +408,7 @@ nav a:hover {
   height: auto;
   display: block;
 }
-.boxrender #mounted {
-  position: absolute;
-  left: 33%;
-  top: 18%;
-  width: 38%;
-  height: 46%;
-  object-fit: fill;
-  filter: brightness(0.85);
-  pointer-events: none;
-}
+
 .boxrender [hidden] {
   display: none;
 }
@@ -743,24 +734,74 @@ footer a {
     margin-top: 3px;
   }
 }
-.climate label {
-  display: block;
-  color: #b5bdb3;
+.environment {
+  grid-column: 1/-1;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #c3c8ba;
+  padding: 12px 0 0;
+  min-width: 0;
+}
+.environment legend {
+  font-size: 14px;
+  font-weight: 650;
+  padding-right: 9px;
+}
+.environment-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px;
+  align-items: center;
+  gap: 18px;
+}
+.sliders {
+  display: grid;
+  gap: 2px;
+}
+.sliders label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
   font-size: 13px;
 }
-.climate output {
-  display: block;
-  color: #fff;
-  font-size: 21px;
-  font-weight: 550;
-  margin: 6px 0 4px;
+.sliders label:not(:first-child) {
+  margin-top: 5px;
 }
-.climate input {
-  accent-color: #ffa277;
+.sliders output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.sliders input {
   width: 100%;
+  height: 22px;
   margin: 0;
-  min-height: 24px;
+  accent-color: #56725e;
   cursor: pointer;
+}
+.fan-detail {
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  color: #545a50;
+}
+.fan-render {
+  display: block;
+  margin: auto;
+  width: 88px;
+  height: 88px;
+  background: url(r013-fan-motion.webp) left center/1600% 100% no-repeat;
+}
+.fan-render.blowing {
+  animation: impeller 0.56s steps(16, jump-none) infinite;
+}
+@keyframes impeller {
+  to {
+    background-position: right center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fan-render.blowing {
+    animation: none;
+  }
 }
 .fan-status {
   display: flex;
@@ -781,8 +822,9 @@ footer a {
 }
 .tag-position {
   position: absolute;
-  top: 29%;
-  left: 67%;
+  /* Projected R013 tag center, viewed through the far flange. */
+  top: calc(37.57% - 25px);
+  left: calc(52.16% + 12px);
   padding: 3px 7px;
   background: #fff7e8;
   border: 1px solid #9e622f;
@@ -798,7 +840,7 @@ footer a {
   content: "";
   position: absolute;
   top: 100%;
-  right: 83%;
+  left: 0;
   height: 1px;
   width: 17px;
   background: #c76826;
@@ -808,96 +850,13 @@ footer a {
 .tag-position:after {
   content: "";
   position: absolute;
-  right: calc(83% + 12px);
+  left: -16px;
   top: calc(100% + 6px);
   width: 6px;
   height: 6px;
   background: #ff9553;
   border: 1px solid #613a28;
   border-radius: 50%;
-}
-.air-graphic {
-  position: absolute;
-  left: 10%;
-  top: 65%;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 4px 7px;
-  border-radius: 20px;
-  background: #ebf1e9e8;
-  color: #365849;
-  pointer-events: none;
-}
-.rotor {
-  position: relative;
-  width: 21px;
-  height: 21px;
-  display: block;
-  border-radius: 50%;
-  border: 1px solid #71907d;
-}
-.rotor i {
-  position: absolute;
-  left: 8px;
-  top: 2px;
-  width: 5px;
-  height: 8px;
-  border-radius: 90% 25%;
-  background: currentColor;
-  transform-origin: 2px 8px;
-}
-.rotor i:nth-child(2) {
-  transform: rotate(120deg);
-}
-.rotor i:nth-child(3) {
-  transform: rotate(240deg);
-}
-.air-streaks {
-  display: none;
-}
-.blowing .rotor {
-  animation: fan-turn 0.85s linear infinite;
-}
-.blowing .air-streaks {
-  display: grid;
-  gap: 3px;
-  width: 18px;
-  overflow: hidden;
-}
-.air-streaks i {
-  height: 2px;
-  width: 12px;
-  border-radius: 3px;
-  background: #548c81;
-  animation: air-move 0.95s ease-out infinite;
-}
-.air-streaks i:nth-child(2) {
-  animation-delay: -0.42s;
-}
-.air-streaks i:nth-child(3) {
-  animation-delay: -0.19s;
-}
-@keyframes fan-turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes air-move {
-  from {
-    transform: translateX(-6px);
-    opacity: 0.3;
-  }
-  to {
-    transform: translateX(7px);
-    opacity: 0.95;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .blowing .rotor,
-  .blowing .air-streaks i {
-    animation: none;
-  }
 }
 .cutaways {
   margin-top: 24px;
@@ -969,4 +928,16 @@ footer a {
   .fan-status {
     align-items: flex-start;
   }
+}
+
+@media (max-width: 490px) {
+  .environment-body {
+    grid-template-columns: minmax(0, 1fr) 80px;
+    gap: 10px;
+  }
+  .fan-render {
+    width: 70px;
+    height: 70px;
+  }
+  .tag-position {max-width: 77px; white-space:normal;}
 }

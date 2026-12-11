@@ -55,15 +55,17 @@ let current = null,
 // Match the Auto hysteresis in firmware/src/control/fan_limits.h and fan.h.
 const fallbackLimits = { fanOn: 40, fanOff: 30 };
 let running = false;
+let identifiedMaterial = null;
 function updateClimate() {
   const humidity = get("rh").valueAsNumber;
   const temperature = get("temp").valueAsNumber;
-  const material =
-    current && !get("mounted").hidden ? samples[current] : fallbackLimits;
+  const material = identifiedMaterial ?? fallbackLimits;
   running =
     humidity >= material.fanOn || (running && humidity > material.fanOff);
-  get("rhValue").value = humidity + "% RH";
-  get("tempValue").value = temperature + " °C";
+  get("rhValue").textContent = humidity + "% RH";
+  get("rhSetting").value = humidity + "%";
+  get("tempValue").textContent = temperature + " °C";
+  get("tempSetting").value = temperature + " °C";
   get("rh").setAttribute(
     "aria-valuetext",
     humidity + " percent relative humidity",
@@ -97,7 +99,7 @@ function change(id) {
   if (id === current) return;
   const step = ++generation;
   current = id;
-  get("mounted").hidden = true;
+  identifiedMaterial = null;
   get("tagPosition").hidden = !id;
   updateClimate();
   get("dot").hidden = true;
@@ -110,8 +112,8 @@ function change(id) {
     b.setAttribute("aria-pressed", String(b.dataset.id === id));
   });
   get("boxImg").src = id
-    ? "assets/dryspool-identifying.png"
-    : "assets/dryspool-empty.png";
+    ? "assets/studio-r013-pending.webp"
+    : "assets/studio-r013-empty.webp";
   get("boxImg").alt = id
     ? "Spool inside the box, being identified"
     : "Empty DrySpool box";
@@ -130,9 +132,8 @@ function change(id) {
     minutes % 60 ? hoursLeft + " " + (minutes % 60) + " min" : hoursLeft;
   setTimeout(() => {
     if (step !== generation) return;
-    get("boxImg").src = "assets/dryspool-empty.png";
-    get("mounted").src = "assets/spool-" + id + ".png";
-    get("mounted").hidden = false;
+    get("boxImg").src = "assets/studio-r013-" + id + ".webp";
+    identifiedMaterial = s;
     updateClimate();
     get("boxImg").alt = s.label + " in the box";
     get("dot").hidden = false;

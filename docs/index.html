@@ -133,20 +133,52 @@
               <div class="boxrender" id="box">
                 <img
                   id="boxImg"
-                  src="assets/dryspool-empty.png"
-                  alt="Empty DrySpool box"
-                /><img id="mounted" draggable="false" hidden alt="" />
+                  src="assets/studio-r013-empty.webp"
+                  alt="Empty R013 enclosure with rollers, front latches and a top lid"
+                />
                 <span id="tagPosition" class="tag-position" hidden
-                  >NFC tag</span
+                  >NFC tag · far flange</span
                 >
-                <div id="airGraphic" class="air-graphic" aria-hidden="true">
-                  <span class="rotor"><i></i><i></i><i></i></span
-                  ><span class="air-streaks"><i></i><i></i><i></i></span>
-                </div>
               </div>
               <p id="hint">Drop spool here</p>
               <button id="unload" class="unload" disabled>Remove spool</button>
             </div>
+            <fieldset class="environment">
+              <legend>Simulate the environment</legend>
+              <div class="environment-body">
+                <div class="sliders">
+                  <label for="rh"
+                    >Relative humidity
+                    <output id="rhSetting" for="rh">18%</output></label
+                  ><input
+                    id="rh"
+                    type="range"
+                    min="5"
+                    max="85"
+                    value="18"
+                    aria-valuetext="18 percent relative humidity"
+                  /><label for="temp"
+                    >Temperature
+                    <output id="tempSetting" for="temp">21 °C</output></label
+                  ><input
+                    id="temp"
+                    type="range"
+                    min="10"
+                    max="45"
+                    value="21"
+                    aria-valuetext="21 degrees Celsius"
+                  />
+                </div>
+                <figure class="fan-detail">
+                  <span
+                    id="airGraphic"
+                    class="fan-render"
+                    aria-hidden="true"
+                  ></span>
+                  <figcaption>40 mm duct fan</figcaption>
+                </figure>
+              </div>
+            </fieldset>
           </div>
           <div class="dash">
             <div class="dashhead">
@@ -160,29 +192,11 @@
               <div class="tile">
                 <small>Est. print time</small><b id="duration">—</b>
               </div>
-              <div class="tile climate">
-                <label for="rh">Humidity</label
-                ><output for="rh" id="rhValue">18% RH</output
-                ><input
-                  id="rh"
-                  type="range"
-                  min="5"
-                  max="85"
-                  value="18"
-                  aria-valuetext="18 percent relative humidity"
-                />
+              <div class="tile">
+                <small>Humidity</small><b id="rhValue">18% RH</b>
               </div>
-              <div class="tile climate">
-                <label for="temp">Temperature</label
-                ><output for="temp" id="tempValue">21 °C</output
-                ><input
-                  id="temp"
-                  type="range"
-                  min="10"
-                  max="45"
-                  value="21"
-                  aria-valuetext="21 degrees Celsius"
-                />
+              <div class="tile">
+                <small>Temperature</small><b id="tempValue">21 °C</b>
               </div>
             </div>
             <div class="fan-status">
@@ -243,10 +257,10 @@
           </div>
           <figure class="cutaway" id="shot-assembly">
             <img
-              src="assets/r013-assembly.webp"
+              src="assets/studio-r013-petg.webp"
               width="1120"
               height="760"
-              alt="Three-quarter view of the R013 enclosure with the spool installed."
+              alt="R013 enclosure with front latches, spool on rollers and side service bay."
             />
             <figcaption>
               <span class="kicker">SolidWorks · R013</span>
