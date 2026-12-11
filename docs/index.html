@@ -13,6 +13,7 @@
       <nav aria-label="Site">
         <a href="#film">Film</a><a href="#studio">Studio</a
         ><a href="#inside">Inside</a><a href="#appendix">Appendix</a>
+        <a class="repo-link" href="https://github.com/ese5180/f26-t06-dry-spool">GitHub ↗</a>
       </nav>
     </header>
     <main>
@@ -134,12 +135,14 @@
                 <img
                   id="boxImg"
                   src="assets/studio-r013-empty.webp"
-                  alt="Empty R013 enclosure with rollers, front latches and a top lid"
+                  alt="Closed box shown with transparent panels, an empty weighing platform and a fan behind the front window"
                 />
+                <span class="installed-fan" aria-hidden="true"></span>
                 <span id="tagPosition" class="tag-position" hidden
                   >NFC tag · far flange</span
                 >
               </div>
+              <span class="enclosure-caption">Closed box · transparent view</span>
               <p id="hint">Drop spool here</p>
               <button id="unload" class="unload" disabled>Remove spool</button>
             </div>
@@ -256,19 +259,22 @@
             </button>
           </div>
           <figure class="cutaway" id="shot-assembly">
-            <img
-              src="assets/studio-r013-petg.webp"
-              width="1120"
-              height="760"
-              alt="R013 enclosure with front latches, spool on rollers and side service bay."
-            />
+            <div class="assembly-render">
+              <img
+                src="assets/studio-r013-petg.webp"
+                width="720"
+                height="720"
+                alt="Closed R013 enclosure with the lid latched and the spool and circulation fan visible through the panels."
+              />
+              <span class="installed-fan" aria-hidden="true"></span>
+            </div>
             <figcaption>
               <span class="kicker">SolidWorks · R013</span>
               <h3>Where the spool sits.</h3>
               <p>
-                The spool rests on two rollers, with a separate service bay
-                alongside it. The open frame shows the filament compartment and
-                the weighing platform together.
+                The lid latches against a continuous gasket. The panels are
+                shown transparent so you can see the spool resting on its
+                rollers and the fan beside it.
               </p>
             </figcaption>
           </figure>

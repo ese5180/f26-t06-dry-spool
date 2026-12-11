@@ -94,6 +94,10 @@ nav {
 nav a:hover {
   text-decoration: underline;
 }
+.repo-link {
+  border-left: 1px solid var(--line);
+  padding-left: .8em;
+}
 .hero {
   display: grid;
   grid-template-columns: 0.78fr 1.22fr;
@@ -790,7 +794,24 @@ footer a {
   height: 88px;
   background: url(r013-fan-motion.webp) left center/1600% 100% no-repeat;
 }
-.fan-render.blowing {
+.installed-fan {
+  /* Visible rotor pixels from the 720px assembly render, including panel reflections. */
+  position: absolute;
+  left: 68.47222%;
+  top: 56.38889%;
+  width: 5%;
+  height: 8.61111%;
+  pointer-events: none;
+  background: url(r013-installed-fan.webp) left center/1600% 100% no-repeat;
+  visibility: hidden;
+}
+img[src$="-empty.webp"] + .installed-fan {
+  background-image: url(r013-installed-fan-empty.webp);
+}
+.fan-running .installed-fan {
+  visibility: visible;
+}
+.fan-running :is(.fan-render, .installed-fan) {
   animation: impeller 0.56s steps(16, jump-none) infinite;
 }
 @keyframes impeller {
@@ -799,9 +820,18 @@ footer a {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fan-render.blowing {
+  .fan-running :is(.fan-render, .installed-fan) {
     animation: none;
   }
+}
+.enclosure-caption {
+  color: var(--muted);
+  font-size: 12px;
+}
+.assembly-render {
+  position: relative;
+  width: min(100%, 420px);
+  justify-self: center;
 }
 .fan-status {
   display: flex;
@@ -823,8 +853,8 @@ footer a {
 .tag-position {
   position: absolute;
   /* Projected R013 tag center, viewed through the far flange. */
-  top: calc(37.57% - 25px);
-  left: calc(52.16% + 12px);
+  top: calc(36.93% - 25px);
+  left: calc(51.91% + 12px);
   padding: 3px 7px;
   background: #fff7e8;
   border: 1px solid #9e622f;
@@ -919,6 +949,9 @@ footer a {
   .cutaway img {
     max-height: 240px;
   }
+  .assembly-render {
+    max-width: 240px;
+  }
   .cutaway-nav button {
     padding: 7px 12px;
   }
@@ -940,4 +973,10 @@ footer a {
     height: 70px;
   }
   .tag-position {max-width: 77px; white-space:normal;}
+}
+@media (max-width: 370px) {
+  header { padding-inline: 8px; }
+  .brand { font-size: 17px; gap: 4px; }
+  nav { gap: 6px; }
+  .repo-link { padding-left: 5px; white-space: nowrap; }
 }

@@ -72,7 +72,7 @@ function updateClimate() {
     humidity + " percent relative humidity",
   );
   get("temp").setAttribute("aria-valuetext", temperature + " degrees Celsius");
-  get("airGraphic").classList.toggle("blowing", running);
+  document.body.classList.toggle("fan-running", running);
   const status = "Auto fan · " + (running ? "On" : "Off");
   if (get("fanStatus").textContent !== status)
     get("fanStatus").textContent = status;
