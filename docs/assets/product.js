@@ -1,19 +1,12 @@
-// Preserve the report section links shared before the product homepage.
-if (/^#(?:s3-\d+|ai|video)$/.test(location.hash))
-  location.replace("report.html" + location.hash);
 const get = (id) => document.getElementById(id);
 const samples = {
   pla: {
     label: "PLA · Natural white",
     color: "#e9e5d6",
-    grams: 120,
-    time: "8 h",
   },
   petg: {
     label: "PETG · Cobalt blue",
     color: "#406be4",
-    grams: 250,
-    time: "16 h 40 min",
   },
 };
 const views = {
@@ -43,58 +36,17 @@ get("chooseFilm").onchange = (e) => {
   get("poster").hidden = true;
   v.play().catch(() => {});
 };
-let current = null,
-  generation = 0,
-  identified = false;
-function tint() {
-  const img = get("boxImg"),
-    c = get("tint");
-  c.hidden = true;
-  if (
-    !identified ||
-    !current ||
-    !img.complete ||
-    !img.naturalWidth ||
-    !img.src.endsWith("/dryspool-carbon.png")
-  )
-    return;
-  const w = 440,
-    h = Math.round((w * 1240) / 1268);
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(img, 0, 0, w, h);
-  const x = Math.floor((409 * w) / 1268),
-    y = Math.floor((219 * w) / 1268),
-    p = ctx.getImageData(
-      x,
-      y,
-      Math.ceil((475 * w) / 1268),
-      Math.ceil((540 * w) / 1268),
-    );
-  ctx.clearRect(0, 0, w, h);
-  const rgb = samples[current].color
-    .slice(1)
-    .match(/../g)
-    .map((v) => parseInt(v, 16));
-  for (let i = 0; i < p.data.length; i += 4) {
-    const [r, g, b] = p.data.subarray(i, i + 3);
-    p.data[i + 3] *= Math.max(
-      0,
-      Math.min(1, ((r - b) / Math.max(1, r) - 0.4) / 0.43, (r - g) / 22),
-    );
-    if (!p.data[i + 3]) continue;
-    const light = (0.35 * r + 0.62 * g + 0.03 * b) / 158;
-    for (let j = 0; j < 3; j++) {
-      const base = 12 + 0.88 * rgb[j];
-      p.data[i + j] =
-        base * Math.min(1, light) + (255 - base) * Math.max(0, light - 1);
-    }
+function openLinkedSection() {
+  const target = document.getElementById(location.hash.slice(1));
+  if (target?.matches("details.entry")) {
+    target.open = true;
+    target.scrollIntoView();
   }
-  ctx.putImageData(p, x, y);
-  c.hidden = false;
 }
-get("boxImg").onload = tint;
+addEventListener("hashchange", openLinkedSection);
+openLinkedSection();
+let current = null,
+  generation = 0;
 function setState(label, lamp) {
   get("state").textContent = label;
   get("state").style.setProperty("--lamp", lamp);
@@ -103,8 +55,7 @@ function change(id) {
   if (id === current) return;
   const step = ++generation;
   current = id;
-  identified = false;
-  get("tint").hidden = true;
+  get("mounted").hidden = true;
   get("dot").hidden = true;
   get("weight").textContent = "—";
   get("duration").textContent = "—";
@@ -128,10 +79,16 @@ function change(id) {
   get("announce").textContent = id ? "Identifying spool" : "No spool";
   if (!id) return;
   const s = samples[id];
+  const grams = document.querySelector(`[data-id="${id}"] meter`).value;
+  const minutes = Math.round((grams * 60) / 15);
+  const hoursLeft = Math.floor(minutes / 60) + " h";
+  const printTime =
+    minutes % 60 ? hoursLeft + " " + (minutes % 60) + " min" : hoursLeft;
   setTimeout(() => {
     if (step !== generation) return;
-    identified = true;
-    get("boxImg").src = "assets/dryspool-carbon.png";
+    get("boxImg").src = "assets/dryspool-empty.png";
+    get("mounted").src = "assets/spool-" + id + ".png";
+    get("mounted").hidden = false;
     get("boxImg").alt = s.label + " in the box";
     get("dot").hidden = false;
     get("dot").style.setProperty("--swatch", s.color);
@@ -141,10 +98,10 @@ function change(id) {
   }, 650);
   setTimeout(() => {
     if (step !== generation) return;
-    get("weight").textContent = s.grams + " g";
-    get("duration").textContent = s.time;
+    get("weight").textContent = grams + " g";
+    get("duration").textContent = printTime;
     setState("Ready", "#8acf96");
-    get("announce").textContent = s.label + ", " + s.grams + " grams remaining";
+    get("announce").textContent = s.label + ", " + grams + " grams remaining";
   }, 1450);
 }
 const key = "application/x-dryspool";
