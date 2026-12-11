@@ -45,10 +45,11 @@ function openLinkedSection() {
   if (target?.matches("details.entry")) {
     target.open = true;
     target.scrollIntoView();
+  } else if (target?.matches("figure.cutaway")) {
+    document.querySelector(`[data-shot][aria-controls="${target.id}"]`)?.click();
+    get("inside").scrollIntoView();
   }
 }
-addEventListener("hashchange", openLinkedSection);
-openLinkedSection();
 let current = null,
   generation = 0;
 
@@ -90,6 +91,8 @@ for (const button of shotButtons)
       get(item.getAttribute("aria-controls")).hidden = !selected;
     }
   });
+addEventListener("hashchange", openLinkedSection);
+openLinkedSection();
 
 function setState(label, lamp) {
   get("state").textContent = label;
