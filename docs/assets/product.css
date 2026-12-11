@@ -108,12 +108,6 @@ nav a:hover {
 .intro {
   min-width: 0;
 }
-.product-name {
-  font-weight: 680;
-  font-size: clamp(18px,1.7vw,26px);
-  letter-spacing: -.045em;
-  color: #435047;
-}
 .kicker,
 .cap {
   font:
@@ -169,127 +163,39 @@ nav a:hover {
 .stage {
   position: relative;
   min-width: 0;
-  height: clamp(370px,36vw,580px);
   overflow: hidden;
-  border: 1px solid #d7d9cd;
-  border-radius: 20px;
-  background: radial-gradient(ellipse at 68% 32%,#fafaf3,#e7e9df 72%,#dce0d5);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fafaf4;
 }
 .product-view {
-  position: absolute;
-  inset: 3% 2% max(54px, 14%);
   display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  place-items: center;
+  grid-template-rows: clamp(290px, 26vw, 440px) auto;
+  margin: 0;
 }
-.product-view[hidden] {
-  display: none;
-}
+.product-view[hidden] { display: none; }
 .product-view img {
   display: block;
-  object-fit: contain;
-}
-.overview-box {
-  width: 78%;
-  height: 100%;
-  min-height: 0;
-  justify-self: end;
-  margin-right: 2%;
-}
-.sample-reading {
-  position: absolute;
-  left: 5%;
-  bottom: 7%;
-  display: grid;
-  gap: 6px;
-  padding: clamp(12px,1.35vw,21px);
-  border-radius: 13px;
-  background: #27332d;
-  color: #fffdf2;
-  box-shadow: 0 9px 23px #12221926;
-}
-.sample-reading small {
-  color: #c4cfc4;
-  font-size: 12px;
-}
-.material-swatch {
-  font-size: 14px;
-  font-weight: 650;
-}
-.material-swatch::before {
-  display: inline-block;
-  width: .72em;
-  height: .72em;
-  border-radius: 50%;
-  background: #628bf3;
-  content: "";
-  margin-right: .5em;
-}
-.sample-reading strong {
-  font-size: clamp(30px,3.2vw,52px);
-  line-height: 1;
-  letter-spacing: -.055em;
-}
-.sample-reading strong span {
-  font-size: .42em;
-  letter-spacing: -.02em;
-}
-.side-render {
-  position: relative;
-  height: 90%;
-  min-height: 0;
-  max-width: 100%;
-  aspect-ratio: 1;
-}
-.side-render img {
-  height: 100%;
   width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.deck-pin {
-  position: absolute;
-  top: 85.13%;
-  left: 52.47%;
-  width: 25%;
-  border-top: 2px solid #a6562b;
+#view-side img { object-position: center 51%; }
+#view-inside img { object-position: center 36%; }
+.product-view figcaption {
+  padding: 15px clamp(16px, 2vw, 30px) 19px;
+  min-height: 98px;
 }
-.deck-pin::before {
-  content: "";
-  position: absolute;
-  left: -4px;
-  top: -5px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #b96633;
+.product-view strong {
+  font-size: clamp(21px, 2vw, 30px);
+  line-height: 1.15;
+  letter-spacing: -.04em;
 }
-.view-note {
-  position: absolute;
-  bottom: 0;
-  right: 4%;
-  font-size: clamp(13px,1.2vw,18px);
-  font-weight: 600;
-  padding: 6px 10px;
-  background: #f9faf2eb;
-  border-radius: 6px;
-  color: #39483d;
-}
-.duct-render {
-  position: relative;
-  width: min(95%,50vw);
-  mix-blend-mode: darken;
-}
-.overview-duct {
-  width: 100%;
-  height: auto;
-}
-.air-circulation {
-  position: absolute;
-  width: 12%;
-  left: 28%;
-  top: 56%;
-  fill: none;
-  stroke: #28748a;
-  stroke-width: 2.4;
+.product-view p {
+  margin-top: 5px;
+  color: #505c52;
+  line-height: 1.42;
+  font-size: 15px;
 }
 .poster:after {
   content: "";
@@ -301,9 +207,8 @@ nav a:hover {
 .views {
   position: absolute;
   z-index: 1;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 12px;
+  right: 12px;
   display: flex;
   gap: 2px;
   padding: 3px;
@@ -681,8 +586,7 @@ footer a {
   .intro h1 {
     margin: 12px 0;
   }
-  .stage { height: clamp(290px, 70vw, 440px); }
-  .duct-render { width: min(96%, 80vw); }
+  .product-view { grid-template-rows: clamp(220px, 60vw, 350px) auto; }
   .section { padding: 36px 5%; }
   .features { grid-template-columns: 1fr; }
   .features a { justify-content: start; gap: 12px; padding: 12px 0; }
@@ -1071,27 +975,6 @@ img[src$="-empty.webp"] + .installed-fan {
 .cutaway figcaption p {
   line-height: 1.55;
   max-width: 39ch;
-}
-.air-mount {
-  display: grid;
-  grid-template-columns: 2fr 3fr;
-  align-items: center;
-}
-.fan-location-view {
-  position: relative;
-}
-.fan-location-view::after {
-  content: "";
-  position: absolute;
-  /* The fan hub projects to (520, 435) in the 720px assembly view. */
-  left: 72.22%;
-  top: 60.42%;
-  transform: translate(-50%, -50%);
-  width: 14%;
-  aspect-ratio: 1;
-  border: 2px solid #dd702e;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px #fff9;
 }
 @media (max-width: 640px) {
   .cutaway {

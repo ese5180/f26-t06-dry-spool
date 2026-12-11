@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>DrySpool — Connected filament storage</title>
-    <link rel="stylesheet" href="assets/product.css?v=overview-2" />
-    <script defer src="assets/product.js?v=overview-2"></script>
+    <link rel="stylesheet" href="assets/product.css?v=photo-overview" />
+    <script defer src="assets/product.js?v=photo-overview"></script>
   </head>
   <body>
     <header>
@@ -19,11 +19,11 @@
     <main>
       <section class="hero" id="overview">
         <div class="intro">
-          <div class="product-name">DrySpool Box</div>
-          <h1>How much filament is left?</h1>
+          <div class="kicker">Connected filament storage</div>
+          <h1>DrySpool Box</h1>
           <p class="lead">
-            Set a tagged spool in the box. See its material, remaining weight,
-            and storage conditions in your browser.
+            Store your spool, monitor humidity, and see how much filament is
+            left from your browser.
           </p>
           <div class="actions">
             <a class="solid" href="#studio">Try the box ↗</a
@@ -31,28 +31,27 @@
           </div>
         </div>
         <div class="stage">
-          <div class="product-view" id="view-spool">
-            <img class="overview-box" src="assets/studio-r013-petg.webp" width="720" height="720" alt="Latched DrySpool Box with a blue spool visible through its panels" />
-            <div class="sample-reading">
-              <small>Dashboard preview</small>
-              <span class="material-swatch">Blue PETG</span>
-              <strong>250 <span>g left</span></strong>
-            </div>
-          </div>
-          <div class="product-view" id="view-side" hidden>
-            <div class="side-render">
-              <img src="assets/overview-weighing.webp" width="780" height="780" alt="Side cutaway of the blue spool resting on two rollers above the weighing platform" />
-              <span class="deck-pin" aria-hidden="true"></span>
-            </div>
-            <p class="view-note">Weighing platform</p>
-          </div>
-          <div class="product-view" id="view-inside" hidden>
-            <div class="duct-render">
-              <img class="overview-duct" src="assets/r013-mounted-duct.webp" width="1120" height="760" alt="Circulation fan mounted in the duct wall beside the two desiccant packs and their drawer" />
-              <svg class="air-circulation" viewBox="0 0 65 45" aria-hidden="true"><path d="M54 31C40 43 13 37 11 22m-4 6 4-7 6 5M13 14C26 2 50 6 54 18m4-6-3 7-7-4"/></svg>
-            </div>
-            <p class="view-note">The fan turns on when humidity rises.</p>
-          </div>
+          <figure class="product-view" id="view-spool">
+            <img src="assets/prototype-spool.jpg" width="1600" height="1040" alt="White filament on a cardboard spool resting on the rollers inside the prototype" />
+            <figcaption>
+              <strong>Know what’s left.</strong>
+              <p>Check the weight of the remaining filament before starting a print.</p>
+            </figcaption>
+          </figure>
+          <figure class="product-view" id="view-side" hidden>
+            <img src="assets/box-side.jpg" width="1040" height="1260" alt="The spool and its supporting rollers seen through the side of the prototype" />
+            <figcaption>
+              <strong>Weigh the spool in place.</strong>
+              <p>Two rollers support the spool while the platform below measures its weight.</p>
+            </figcaption>
+          </figure>
+          <figure class="product-view" id="view-inside" hidden>
+            <img src="assets/box-top.jpg" width="1100" height="1246" alt="Overhead view of the roller platform and electronics compartment in the open prototype" />
+            <figcaption>
+              <strong>Keep humidity in check.</strong>
+              <p>When humidity rises, the fan circulates air past replaceable desiccant packs.</p>
+            </figcaption>
+          </figure>
           <div class="views" role="group" aria-label="Product views">
             <button aria-controls="view-spool" aria-pressed="true">Spool</button>
             <button aria-controls="view-side" aria-pressed="false">Side</button>
@@ -329,20 +328,14 @@
             </figcaption>
           </figure>
           <figure class="cutaway" id="shot-air" hidden>
-            <div class="air-mount">
-              <div class="fan-location-view">
-                <img src="assets/studio-r013-petg.webp" alt="Orange ring marks the installed fan inside the closed box beside the spool" width="720" height="720" />
-              </div>
-              <img src="assets/r013-mounted-duct.webp" width="1120" height="760" alt="Matching close-up from the spool side. The 40 mm fan remains mounted low on the duct wall. The drawer and its two packets are pulled out for visibility." />
-            </div>
+            <img src="assets/r013-fan-alignment.webp" width="1120" height="760"
+              alt="Exploded view of the duct partition and fan. Four dashed lines connect the fan frame to its mounting holes around the lower circular opening." />
             <figcaption>
               <span class="kicker">SolidWorks · R013</span>
-              <h3>Airflow beside the spool.</h3>
-              <p>
-                The 40 mm fan sits low on the duct wall facing the spool.
-                When humidity rises, it moves air past two moisture-absorbing
-                packs. Slide out the drawer to replace them.
-              </p>
+              <h3>Where the fan fits.</h3>
+              <p>The 40 mm fan mounts over the round opening near the bottom of
+                the duct partition. The dashed lines show how its four mounting
+                holes line up.</p>
             </figcaption>
           </figure>
         </div>
