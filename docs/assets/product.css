@@ -181,7 +181,7 @@ nav a:hover {
   object-fit: cover;
 }
 #view-side img { object-position: center 51%; }
-#view-inside img { object-position: center 36%; }
+#view-tag img { object-position: center 45%; }
 .product-view figcaption {
   padding: 15px clamp(16px, 2vw, 30px) 19px;
   min-height: 98px;

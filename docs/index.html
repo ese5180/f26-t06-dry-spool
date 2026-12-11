@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>DrySpool — Connected filament storage</title>
-    <link rel="stylesheet" href="assets/product.css?v=photo-overview" />
+    <link rel="stylesheet" href="assets/product.css?v=tag-reuse" />
     <script defer src="assets/product.js?v=photo-overview"></script>
   </head>
   <body>
@@ -28,6 +28,7 @@
           <div class="actions">
             <a class="solid" href="#studio">Try the box ↗</a
             ><a class="txt" href="#film">See the prototype ↓</a>
+            <a class="txt" href="https://dryspool-ta-demo.vercel.app/">Open demo dashboard ↗</a>
           </div>
         </div>
         <div class="stage">
@@ -41,21 +42,21 @@
           <figure class="product-view" id="view-side" hidden>
             <img src="assets/box-side.jpg" width="1040" height="1260" alt="The spool and its supporting rollers seen through the side of the prototype" />
             <figcaption>
-              <strong>Weigh the spool in place.</strong>
-              <p>Two rollers support the spool while the platform below measures its weight.</p>
+              <strong>Estimate how long you can print.</strong>
+              <p>Set a usage rate in grams per hour to see how much print time your remaining filament could cover.</p>
             </figcaption>
           </figure>
-          <figure class="product-view" id="view-inside" hidden>
-            <img src="assets/box-top.jpg" width="1100" height="1246" alt="Overhead view of the roller platform and electronics compartment in the open prototype" />
+          <figure class="product-view" id="view-tag" hidden>
+            <img src="assets/box-front.jpg" width="1100" height="1060" alt="Front view of a cardboard spool loaded in the DrySpool prototype" />
             <figcaption>
-              <strong>Keep humidity in check.</strong>
-              <p>When humidity rises, the fan circulates air past replaceable desiccant packs.</p>
+              <strong>Reuse the tag on your next spool.</strong>
+              <p>Choose <b>Reuse this tag</b> in the dashboard. Enter the new material, color and starting weight, then confirm to rewrite the NTAG215.</p>
             </figcaption>
           </figure>
           <div class="views" role="group" aria-label="Product views">
             <button aria-controls="view-spool" aria-pressed="true">Spool</button>
             <button aria-controls="view-side" aria-pressed="false">Side</button>
-            <button aria-controls="view-inside" aria-pressed="false">Inside</button>
+            <button aria-controls="view-tag" aria-pressed="false">NFC tag</button>
           </div>
         </div>
       </section>
@@ -328,14 +329,16 @@
             </figcaption>
           </figure>
           <figure class="cutaway" id="shot-air" hidden>
-            <img src="assets/r013-fan-alignment.webp" width="1120" height="760"
-              alt="Exploded view of the duct partition and fan. Four dashed lines connect the fan frame to its mounting holes around the lower circular opening." />
+            <img src="assets/r013-airflow-drawer.webp" width="1120" height="760"
+              alt="Two desiccant packs sit above their pulled-out drawer. Beside it, four dashed lines align the fan frame with the round opening in the duct partition." />
             <figcaption>
               <span class="kicker">SolidWorks · R013</span>
-              <h3>Where the fan fits.</h3>
-              <p>The 40 mm fan mounts over the round opening near the bottom of
-                the duct partition. The dashed lines show how its four mounting
-                holes line up.</p>
+              <h3>Two packs absorb moisture.</h3>
+              <p>
+                When humidity rises, the fan circulates air past the two
+                desiccant packs. They absorb moisture from the air around
+                the filament. Slide out the drawer to replace them.
+              </p>
             </figcaption>
           </figure>
         </div>
