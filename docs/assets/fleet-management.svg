@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="790" height="424" viewBox="0 0 790 424" role="img" aria-labelledby="title desc">
+<title id="title">How the team operates its fleet</title><desc id="desc">Two parallel workflows show what engineers learn from a box and how they roll out a release to a canary cohort.</desc>
+<rect width="790" height="424" rx="12" fill="#f8faf9"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#607782"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#006958"/></marker><marker id="orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#935019"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="24" y="35" font-size="25" fill="#203843" font-weight="700" text-anchor="start">How the team operates its fleet</text>
+<text x="25" y="73" font-size="18" fill="#006958" font-weight="700" text-anchor="start">Diagnostics</text>
+<text x="410" y="73" font-size="18" fill="#006958" font-weight="700" text-anchor="start">Release management</text>
+<rect x="25" y="89" width="354" height="81" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="39" y="113" font-size="17" fill="#203843" font-weight="700" text-anchor="start">DK records health</text>
+<text x="39" y="135" font-size="15" fill="#405864" font-weight="400" text-anchor="start">Firmware version, heartbeat metrics,</text>
+<text x="39" y="155" font-size="15" fill="#405864" font-weight="400" text-anchor="start">reboot reasons and crash data.</text>
+<polyline points="202,171 202,190" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<rect x="25" y="193" width="354" height="81" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="39" y="217" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Memfault receives data over HTTPS</text>
+<text x="39" y="239" font-size="15" fill="#405864" font-weight="400" text-anchor="start">Matches the crash build ID to the ELF</text>
+<text x="39" y="259" font-size="15" fill="#405864" font-weight="400" text-anchor="start">symbols uploaded for that build.</text>
+<polyline points="202,275 202,294" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<rect x="25" y="297" width="354" height="81" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="39" y="321" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Engineer inspects the affected device</text>
+<text x="39" y="343" font-size="15" fill="#405864" font-weight="400" text-anchor="start">Compare versions and reboot history;</text>
+<text x="39" y="363" font-size="15" fill="#405864" font-weight="400" text-anchor="start">open the decoded stack trace.</text>
+<rect x="410" y="89" width="354" height="81" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="424" y="113" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Engineer prepares a release</text>
+<text x="424" y="135" font-size="15" fill="#405864" font-weight="400" text-anchor="start">Upload signed firmware and symbols;</text>
+<text x="424" y="155" font-size="15" fill="#405864" font-weight="400" text-anchor="start">select the hardware and software type.</text>
+<polyline points="587,171 587,190" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<rect x="410" y="193" width="354" height="81" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="424" y="217" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Activate for a canary cohort</text>
+<text x="424" y="239" font-size="15" fill="#405864" font-weight="400" text-anchor="start">Only eligible devices in the selected</text>
+<text x="424" y="259" font-size="15" fill="#405864" font-weight="400" text-anchor="start">cohort receive the release offer.</text>
+<polyline points="587,275 587,294" fill="none" stroke="#006958" stroke-width="2" marker-end="url(#green)"/>
+<rect x="410" y="297" width="354" height="81" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="424" y="321" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Check coverage and health</text>
+<text x="424" y="343" font-size="15" fill="#405864" font-weight="400" text-anchor="start">Verify version after reboot and review</text>
+<text x="424" y="363" font-size="15" fill="#405864" font-weight="400" text-anchor="start">faults before expanding the rollout.</text>
+<text x="25" y="404" font-size="15" fill="#405864" font-weight="400" text-anchor="start">Recorded canary: deepa-test advanced from 0.1.2 to 0.1.4. Devices in default kept their release.</text>
+</g></svg>

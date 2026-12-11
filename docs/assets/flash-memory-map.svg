@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="492" viewBox="0 0 880 492" role="img" aria-labelledby="title desc">
+  <title id="title">DrySpool flash memory map</title>
+  <desc id="desc">One MiB of internal application-core flash contains MCUboot, the primary image and persistent storage. The primary image holds TF-M and the DrySpool application. A separate external flash chip holds the equally sized secondary image slot for OTA.</desc>
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; fill: #203843; }
+    .title { font-size: 26px; font-weight: bold; }
+    .heading { font-size: 20px; font-weight: bold; }
+    .body { font-size: 16px; }
+    .label { font-size: 16px; font-weight: bold; }
+    .addr { font: 15px Consolas, monospace; fill: #425764; }
+    .key { font-size: 17px; font-weight: bold; fill: white; text-anchor: middle; }
+  </style>
+  <rect width="880" height="492" rx="12" fill="#f8faf9"/>
+  <text x="32" y="42" class="title">DrySpool flash memory map</text>
+  <text x="32" y="74" class="heading">Internal flash · nRF5340 application core · 1 MiB</text>
+  <!-- Both bars use 0.78125 pixels per KiB. Slot 0 spans segments B and C. -->
+  <path d="M82 106v-7h700v7" fill="none" stroke="#006958" stroke-width="2"/>
+  <text x="432" y="95" text-anchor="middle" class="label">Slot 0 · primary image · 896 KiB</text>
+  <g>
+    <rect x="32" y="112" width="50" height="36" fill="#405864"/>
+    <rect x="82" y="112" width="100" height="36" fill="#117468"/>
+    <rect x="182" y="112" width="600" height="36" fill="#245b79"/>
+    <rect x="782" y="112" width="50" height="36" fill="#815120"/>
+    <text x="57" y="136" class="key">A</text>
+    <text x="132" y="136" class="key">B</text>
+    <text x="482" y="136" class="key">C</text>
+    <text x="807" y="136" class="key">D</text>
+  </g>
+  <g class="body">
+    <text x="32" y="183" font-weight="bold">A</text><text x="62" y="183" class="addr">0x00000–0x0FFFF</text><text x="238" y="183">64 KiB</text><text x="344" y="183">MCUboot · verifies the candidate and selects the boot image</text>
+    <text x="32" y="216" font-weight="bold">B</text><text x="62" y="216" class="addr">0x10000–0x2FFFF</text><text x="238" y="216">128 KiB</text><text x="344" y="216">TF-M · secure firmware</text>
+    <text x="32" y="249" font-weight="bold">C</text><text x="62" y="249" class="addr">0x30000–0xEFFFF</text><text x="238" y="249">768 KiB</text><text x="344" y="249">DrySpool · non-secure application firmware</text>
+    <text x="32" y="282" font-weight="bold">D</text><text x="62" y="282" class="addr">0xF0000–0xFFFFF</text><text x="238" y="282">64 KiB</text><text x="344" y="282">Includes TF-M storage, settings and the 8 KiB coredump area</text>
+  </g>
+  <path d="M32 309H848" stroke="#bbc9c7"/>
+  <text x="32" y="347" class="heading">External QSPI flash · MX25R64</text>
+  <rect x="32" y="368" width="700" height="36" fill="#006958"/>
+  <text x="382" y="392" class="key">Slot 1 · secondary image · 896 KiB</text>
+  <text x="32" y="435" class="addr">0x00000–0xDFFFF</text>
+  <text x="212" y="435" class="body">The running app stages the signed download here before reboot.</text>
+  <text x="32" y="469" class="body">Both bars use the same scale. Each chip has its own address zero.</text>
+</svg>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="805" height="439" viewBox="0 0 805 439" role="img" aria-labelledby="title desc">
+<title id="title">Where DrySpool checks trust</title><desc id="desc">Four independent entry points and their verification steps for user requests, device connections, routed notifications and firmware updates.</desc>
+<rect width="805" height="439" rx="12" fill="#f8faf9"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#607782"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#006958"/></marker><marker id="orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#935019"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="24" y="35" font-size="25" fill="#203843" font-weight="700" text-anchor="start">Where DrySpool checks trust</text>
+<text x="26" y="75" font-size="17" fill="#006958" font-weight="700" text-anchor="start">Incoming request</text>
+<text x="291" y="75" font-size="17" fill="#006958" font-weight="700" text-anchor="start">Who checks it</text>
+<text x="568" y="75" font-size="17" fill="#006958" font-weight="700" text-anchor="start">What it permits</text>
+<rect x="20" y="91" width="230" height="67" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="31" y="117" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Signed-in browser</text>
+<text x="31" y="140" font-size="14" fill="#405864" font-weight="400" text-anchor="start">Supabase Auth session</text>
+<rect x="285" y="91" width="245" height="67" rx="8" fill="#e4efeb" stroke="#b7c9c6"/>
+<text x="296" y="117" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Dashboard API</text>
+<text x="296" y="140" font-size="14" fill="#405864" font-weight="400" text-anchor="start">Match user ID and box owner</text>
+<rect x="563" y="91" width="224" height="67" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="574" y="117" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Owned box only</text>
+<text x="574" y="140" font-size="14" fill="#405864" font-weight="400" text-anchor="start">Read, rename or command</text>
+<polyline points="250,124 282,124" fill="none" stroke="#607782" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="530,124 560,124" fill="none" stroke="#607782" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="20" y="176" width="230" height="67" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="31" y="202" font-size="17" fill="#203843" font-weight="700" text-anchor="start">DK on Wi-Fi</text>
+<text x="31" y="225" font-size="14" fill="#405864" font-weight="400" text-anchor="start">Per-device credentials</text>
+<rect x="285" y="176" width="245" height="67" rx="8" fill="#e4efeb" stroke="#b7c9c6"/>
+<text x="296" y="202" font-size="17" fill="#203843" font-weight="700" text-anchor="start">nRF Cloud session</text>
+<text x="296" y="225" font-size="14" fill="#405864" font-weight="400" text-anchor="start">Authenticate via DTLS or TLS</text>
+<rect x="563" y="176" width="224" height="67" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="574" y="202" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Device cloud access</text>
+<text x="574" y="225" font-size="14" fill="#405864" font-weight="400" text-anchor="start">Telemetry and desired state</text>
+<polyline points="250,209 282,209" fill="none" stroke="#607782" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="530,209 560,209" fill="none" stroke="#607782" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="20" y="261" width="230" height="67" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="31" y="287" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Cloud routing service</text>
+<text x="31" y="310" font-size="14" fill="#405864" font-weight="400" text-anchor="start">HTTPS event and routing token</text>
+<rect x="285" y="261" width="245" height="67" rx="8" fill="#e4efeb" stroke="#b7c9c6"/>
+<text x="296" y="287" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Vercel webhook</text>
+<text x="296" y="310" font-size="14" fill="#405864" font-weight="400" text-anchor="start">Verify token and known serial</text>
+<rect x="563" y="261" width="224" height="67" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="574" y="287" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Owner notification</text>
+<text x="574" y="310" font-size="14" fill="#405864" font-weight="400" text-anchor="start">Supabase RLS limits delivery</text>
+<polyline points="250,294 282,294" fill="none" stroke="#607782" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="530,294 560,294" fill="none" stroke="#607782" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="20" y="346" width="230" height="67" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="31" y="372" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Firmware candidate</text>
+<text x="31" y="395" font-size="14" fill="#405864" font-weight="400" text-anchor="start">Signed image from a release</text>
+<rect x="285" y="346" width="245" height="67" rx="8" fill="#e4efeb" stroke="#b7c9c6"/>
+<text x="296" y="372" font-size="17" fill="#203843" font-weight="700" text-anchor="start">MCUboot on the DK</text>
+<text x="296" y="395" font-size="14" fill="#405864" font-weight="400" text-anchor="start">Verify hash and signature</text>
+<rect x="563" y="346" width="224" height="67" rx="8" fill="#fff" stroke="#b7c9c6"/>
+<text x="574" y="372" font-size="17" fill="#203843" font-weight="700" text-anchor="start">Trial boot</text>
+<text x="574" y="395" font-size="14" fill="#405864" font-weight="400" text-anchor="start">Local health gates confirmation</text>
+<polyline points="250,379 282,379" fill="none" stroke="#607782" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="530,379 560,379" fill="none" stroke="#607782" stroke-width="2" marker-end="url(#arrow)"/>
+</g></svg>
