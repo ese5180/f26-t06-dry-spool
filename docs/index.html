@@ -1,638 +1,1663 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DrySpool: know before you print</title>
-<meta name="description" content="DrySpool is a connected filament box that weighs any spool, keeps it dry and shows every box on one dashboard. ESE 5180 IoT Venture, Team 06, University of Pennsylvania.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --pla: #f4f5f2;        /* white PLA: page base */
-    --paper: #ffffff;
-    --graphite: #1e2023;   /* enclosure black */
-    --steel: #3b4148;      /* print-bed steel */
-    --rule: #d9dcd8;
-    --mute: #6a7078;
-    --petg: #2448d8;       /* blue PETG: links, data */
-    --petg-soft: #e5eafc;
-    --nozzle: #f26b1d;     /* brand mark only */
-    --max: 1160px;
-    --display: "Archivo", "Arial Narrow", Arial, sans-serif;
-    --body: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-  body { margin: 0; background: var(--pla); color: var(--graphite); font: 400 17px/1.65 var(--body); }
-  img { display: block; max-width: 100%; }
-  a { color: var(--petg); text-underline-offset: 3px; }
-  a:focus-visible, button:focus-visible { outline: 3px solid var(--petg); outline-offset: 3px; border-radius: 4px; }
-  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 28px; }
-  h1, h2, h3 { font-family: var(--display); font-stretch: 112%; letter-spacing: -0.01em; margin: 0; }
-  h2 { font-size: clamp(30px, 4vw, 44px); line-height: 1.08; font-weight: 800; max-width: 22ch; }
-  h3 { font-size: 21px; font-weight: 700; margin: 0 0 6px; }
-  p { margin: 0 0 14px; max-width: 68ch; }
-  .lede { font-size: 19px; color: var(--steel); }
-  .mute { color: var(--mute); font-size: 15px; }
-
-  /* top bar */
-  .bar { position: sticky; top: 0; z-index: 20; background: var(--graphite); }
-  .bar .wrap { display: flex; align-items: center; gap: 26px; height: 58px; overflow-x: auto; white-space: nowrap; }
-  .mark { color: #fff; text-decoration: none; font: 800 20px var(--display); font-stretch: 110%; display: flex; gap: 6px; align-items: center; }
-  .mark i { width: 14px; height: 14px; border-radius: 50%; border: 4px solid var(--nozzle); display: inline-block; }
-  .bar a.n { color: #b9bec4; text-decoration: none; font-size: 14px; }
-  .bar a.n:hover { color: #fff; }
-
-  /* hero: a weighing readout */
-  .hero { background: var(--graphite); color: #fff; position: relative; overflow: hidden; }
-  .hero::before { /* print layer lines */
-    content: ""; position: absolute; inset: 0;
-    background: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 7px);
-    pointer-events: none;
-  }
-  .hero .wrap { position: relative; display: grid; grid-template-columns: 1.1fr .9fr; gap: 56px; padding-top: 78px; padding-bottom: 84px; align-items: center; }
-  .readout { font-family: var(--display); font-stretch: 125%; font-weight: 900; line-height: .92; font-size: clamp(54px, 8.4vw, 112px); letter-spacing: -0.02em; margin: 0 0 18px; }
-  .readout .need { display: block; color: #fff; }
-  .readout .have { display: block; color: #8ea4ff; }
-  .readout small { font-size: .42em; font-stretch: 100%; font-weight: 600; color: #9aa1a9; margin-left: .2em; }
-  .gap { display: inline-block; background: #fff; color: var(--graphite); font: 700 18px var(--body); padding: 8px 14px; border-radius: 6px; margin-bottom: 26px; }
-  .hero p { color: #cdd1d6; font-size: 19px; max-width: 40ch; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
-  .btn { display: inline-block; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 6px; background: #fff; color: var(--graphite); }
-  .btn.line { background: transparent; color: #fff; box-shadow: inset 0 0 0 1px #59606a; }
-  .btn:hover { background: var(--petg-soft); }
-  .btn.line:hover { background: rgba(255,255,255,.06); }
-  .hero figure { margin: 0; }
-  .hero figure img { border-radius: 10px; box-shadow: 0 30px 60px rgba(0,0,0,.5); }
-  .hero figcaption { color: #8d949c; font-size: 14px; margin-top: 10px; }
-  .crew { margin-top: 34px; color: #9aa1a9; font-size: 15px; }
-  .crew b { color: #fff; font-weight: 600; }
-
-  /* sections */
-  section { padding: 88px 0; }
-  section.white { background: var(--paper); }
-  .head { display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: end; margin-bottom: 40px; }
-  .head p { margin: 0; }
-
-  /* product functions: a spec sheet, not cards */
-  .spec { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 2px solid var(--graphite); }
-  .spec div { padding: 20px 22px 6px 0; }
-  .spec div + div { padding-left: 22px; border-left: 1px solid var(--rule); }
-  .spec strong { display: block; font: 800 28px var(--display); font-stretch: 118%; color: var(--petg); margin-bottom: 4px; }
-
-  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 44px; align-items: start; }
-  figure { margin: 0; }
-  figure img { border-radius: 8px; border: 1px solid var(--rule); background: #fff; width: 100%; }
-  figcaption { font-size: 14px; color: var(--mute); margin-top: 8px; }
-  .shot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 30px; }
-  .shot-grid.three { grid-template-columns: repeat(3, 1fr); }
-  .crop img { aspect-ratio: 4 / 3; object-fit: cover; }
-  .bento { display: grid; grid-template-columns: 1.25fr 1fr 1fr; grid-template-rows: auto auto; gap: 22px; }
-  .bento figure img { width: 100%; object-fit: cover; }
-  .b-front, .b-side { grid-row: 1 / span 2; display: flex; flex-direction: column; }
-  .b-front img, .b-side img { flex: 1 1 0; min-height: 0; height: 100%; }
-  .b-top img, .b-wire img { aspect-ratio: 5 / 4; }
-
-  /* market list */
-  .facts { list-style: none; padding: 0; margin: 0; }
-  .facts li { padding: 14px 0; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 150px 1fr; gap: 18px; }
-  .facts li b { font-weight: 600; }
-
-  /* measured evidence */
-  .meas { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 16px; }
-  .meas th { text-align: left; font: 700 14px var(--body); color: var(--mute); border-bottom: 2px solid var(--graphite); padding: 10px 14px 10px 0; }
-  .meas td { border-bottom: 1px solid var(--rule); padding: 14px 14px 14px 0; vertical-align: top; }
-  .meas td.v { font: 700 20px var(--display); font-stretch: 110%; color: var(--petg); white-space: nowrap; }
-
-  /* milestones: a real sequence */
-  .steps { list-style: none; padding: 0; margin: 0; counter-reset: s; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 36px; }
-  .steps li { padding: 16px 0 18px; border-top: 1px solid var(--rule); }
-  .steps .id { font: 800 15px var(--display); color: var(--petg); }
-  .steps .t { font-weight: 600; display: block; }
-  .steps .d { font-size: 15px; color: var(--mute); }
-
-  /* video */
-  .dark { background: var(--graphite); color: #e6e8ea; }
-  .dark h2 { color: #fff; }
-  .dark .lede { color: #b9bec4; }
-  .video { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; margin-top: 30px; }
-  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-  .video .ph { position: absolute; inset: 0; display: grid; place-items: center; color: #8d949c; }
-
-  /* retrospective */
-  .retro { display: grid; grid-template-columns: 260px 1fr; gap: 36px; padding: 30px 0; border-top: 2px solid var(--graphite); }
-  .retro + .retro { border-top: 1px solid var(--rule); }
-  .retro h3 { font-size: 24px; }
-  .retro .ref { color: var(--mute); font-size: 14px; }
-  .retro ul { margin: 0; padding-left: 20px; }
-  .retro li { margin-bottom: 10px; max-width: 70ch; }
-  .retro li::marker { color: var(--petg); }
-
-  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; margin-top: 10px; }
-  .cols > div { border-top: 2px solid var(--graphite); padding-top: 16px; }
-
-  footer { background: var(--graphite); color: #9aa1a9; padding: 40px 0; font-size: 15px; }
-  footer a { color: #c7d1ff; }
-
-  @media (max-width: 900px) {
-    .hero .wrap, .head, .split, .shot-grid, .shot-grid.three, .retro, .cols, .steps, .bento { grid-template-columns: 1fr; }
-    .b-front, .b-side { grid-row: auto; }
-    .spec { grid-template-columns: 1fr 1fr; }
-    .spec div:nth-child(3) { border-left: 0; padding-left: 0; }
-    .facts li { grid-template-columns: 1fr; gap: 2px; }
-    section { padding: 64px 0; }
-  }
-
-  /* documentation layout */
-  .doc { display: grid; grid-template-columns: 230px 1fr; gap: 56px; padding-top: 64px; padding-bottom: 40px; }
-  .toc { position: sticky; top: 82px; align-self: start; max-height: calc(100vh - 100px); overflow: auto; }
-  .toc-h { font: 700 15px var(--display); font-stretch: 110%; margin: 0 0 10px; }
-  .toc ol { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--rule); }
-  .toc a { display: block; padding: 6px 0 6px 14px; margin-left: -2px; border-left: 2px solid transparent; color: var(--steel); text-decoration: none; font-size: 15px; }
-  .toc a span { display: inline-block; width: 38px; color: var(--petg); font-weight: 600; }
-  .toc a:hover, .toc a.on { border-left-color: var(--petg); color: var(--graphite); }
-  .content { min-width: 0; }
-  .ms { padding: 0 0 64px; margin-bottom: 64px; border-bottom: 1px solid var(--rule); }
-  .ms:last-child { border-bottom: 0; }
-  .ms .num { font: 800 15px var(--display); color: var(--petg); margin: 0 0 4px; }
-  .ms h2 { margin-bottom: 18px; max-width: none; }
-  .ms h3 { margin-top: 34px; }
-  .t { width: 100%; border-collapse: collapse; font-size: 15.5px; background: var(--paper); border-radius: 8px; overflow: hidden; border: 1px solid var(--rule); margin: 8px 0 14px; }
-  .t th { text-align: left; background: var(--graphite); color: #fff; font-weight: 600; padding: 10px 14px; }
-  .t td { padding: 11px 14px; border-top: 1px solid var(--rule); vertical-align: top; }
-  .t td.id { font-weight: 700; color: var(--petg); white-space: nowrap; width: 110px; }
-  .t td.v { font: 700 17px var(--display); font-stretch: 108%; color: var(--petg); white-space: nowrap; }
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 2px solid var(--graphite); margin: 20px 0 22px; }
-  .stats div { padding: 16px 18px 4px 0; }
-  .stats div + div { padding-left: 18px; border-left: 1px solid var(--rule); }
-  .stats strong { display: block; font: 800 26px var(--display); font-stretch: 115%; color: var(--petg); }
-  .stats span { font-size: 14.5px; color: var(--mute); }
-  ul.ids { list-style: none; padding: 0; margin: 0 0 10px; }
-  ul.ids li { display: grid; grid-template-columns: 82px 1fr; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); }
-  ul.ids b { color: var(--petg); }
-  ul.dots { padding-left: 20px; margin: 6px 0 14px; }
-  ul.dots li { margin-bottom: 8px; max-width: 72ch; }
-  ul.dots li::marker { color: var(--petg); }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 18px; }
-  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-  .gapt { margin-top: 22px; }
-  blockquote { margin: 6px 0 18px; padding: 18px 24px; background: var(--paper); border-left: 4px solid var(--petg); font: 700 24px/1.35 var(--display); font-stretch: 106%; }
-  blockquote cite { display: block; font: 400 15px var(--body); color: var(--mute); margin-top: 6px; font-style: normal; }
-  .qa details { border: 1px solid var(--rule); background: var(--paper); border-radius: 8px; margin-bottom: 10px; }
-  .qa summary { cursor: pointer; padding: 14px 18px; font-weight: 600; }
-  .qa details[open] summary { border-bottom: 1px solid var(--rule); }
-  .qa details p, .qa details figure { padding: 14px 18px 4px; margin: 0; }
-  .video { margin-top: 10px; }
-  @media (max-width: 900px) {
-    .doc { grid-template-columns: 1fr; gap: 20px; }
-    .toc { position: static; max-height: none; }
-    .two, .three, .stats { grid-template-columns: 1fr; }
-    .stats div + div { padding-left: 0; border-left: 0; }
-    ul.ids li { grid-template-columns: 1fr; gap: 2px; }
-  }
-</style>
-</head>
-<body>
-
-<nav class="bar" aria-label="Top">
-  <div class="wrap">
-    <a class="mark" href="#top"><i aria-hidden="true"></i>DrySpool</a>
-    <a class="n" href="#s3-2">Concept</a>
-    <a class="n" href="#s3-5">Updates</a>
-    <a class="n" href="#s3-6">Fleet</a>
-    <a class="n" href="#s3-8">Refinement</a>
-    <a class="n" href="#s3-9">Pitch</a>
-    <a class="n" href="#s3-11">MVP</a>
-    <a class="n" href="#s3-12">Prototype</a>
-    <a class="n" href="#s3-13">Final report</a>
-  </div>
-</nav>
-
-<header class="hero" id="top">
-  <div class="wrap">
-    <div>
-      <h1 class="readout">
-        <span class="need">180<small>g needed</small></span>
-        <span class="have">120<small>g on the spool</small></span>
-      </h1>
-      <div class="gap">60 g short. Find out before the print starts.</div>
-      <p>DrySpool is a connected filament box for shared 3D printers. It weighs the spool, watches humidity, identifies each spool by NFC, and shows every box on one dashboard.</p>
-      <div class="actions">
-        <a class="btn" href="#video">Watch the demo</a>
-        <a class="btn line" href="https://github.com/ese5180/f26-t06-dry-spool">View the code on GitHub</a>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/png" href="assets/icon-carbon.png" />
+    <link rel="apple-touch-icon" href="assets/icon-carbon.png" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>DrySpool — Connected filament storage</title>
+    <link rel="stylesheet" href="assets/product.css?v=brand-symbol" />
+    <link rel="stylesheet" href="assets/overview.css?v=climate-photo" />
+    <script defer src="assets/product.js?v=active-chapter"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="#overview"><span class="brand-symbol" aria-hidden="true">//</span>DrySpool</a>
+      <nav aria-label="Site">
+        <a href="#film">Film</a><a href="#studio">Studio</a
+        ><a href="#inside">Inside</a><a href="#appendix">Appendix</a>
+        <a class="repo-link" href="https://github.com/ese5180/f26-t06-dry-spool">GitHub ↗</a>
+      </nav>
+    </header>
+    <main>
+      <div class="overview-chapters">
+      <div class="hero-track" id="overview">
+        <section class="hero">
+          <div class="intro">
+            <div class="kicker">Connected filament storage</div>
+            <h1>DrySpool Box</h1>
+            <p class="lead">
+              A connected home for your filament. See what’s on the spool,
+              how much is left, and how it’s being stored.
+            </p>
+            <div class="actions">
+              <a class="solid" href="https://dryspool-guest-demo.vercel.app/">Open demo dashboard ↗</a>
+              <a class="txt" href="#film">See the prototype ↓</a>
+            </div>
+          </div>
+          <div class="stage">
+            <figure class="product-view" id="view-spool">
+              <img src="assets/prototype-loaded-studio.jpg?v=assembly" width="1448" height="1086" fetchpriority="high" alt="DrySpool with a cardboard spool on the rollers and white filament exiting the side port" />
+              <figcaption>
+                <strong>Assembly preview · Loaded spool</strong>
+              </figcaption>
+            </figure>
+            <figure class="product-view" id="view-side" aria-hidden="true">
+              <img src="assets/prototype-rollers-studio.jpg?v=assembly" width="1448" height="1086" alt="The empty prototype with both white rollers visible on the weighing platform" />
+              <figcaption>
+                <strong>Assembly preview · Weighing rollers</strong>
+              </figcaption>
+            </figure>
+            <figure class="product-view" id="view-tag" aria-hidden="true">
+              <img src="assets/prototype-tag-studio.jpg" width="1448" height="1086" alt="White PETG spool with a round NFC sticker just below and to the right of the hub" />
+              <figcaption>
+                <strong>Load a tagged spool to identify its material.</strong>
+              </figcaption>
+            </figure>
+            <div class="views" role="group" aria-label="Product views">
+              <button aria-controls="view-spool" aria-pressed="true">Spool</button>
+              <button aria-controls="view-side" aria-pressed="false">Rollers</button>
+              <button aria-controls="view-tag" aria-pressed="false">NFC tag</button>
+            </div>
+          </div>
+        </section>
       </div>
-      <p class="crew"><b>Sirui Wu</b>, <b>Zicong Zhang</b> and <b>Deepa Lokesha</b><br>ESE 5180 IoT Venture, Team 06, University of Pennsylvania, Fall 2026</p>
-    </div>
-    <figure>
-      <img src="assets/demo-setup.jpg" alt="The DrySpool box beside a 3D printer, with the live dashboard open on a laptop">
-      <figcaption>Our prototype at the printer, with the live dashboard on the laptop.</figcaption>
-    </figure>
-  </div>
-</header>
+      <section class="story weight-story" id="remaining" data-reveal>
+        <div class="story-copy">
+          <p class="topic">Filament weight</p>
+          <h2>Enough for one more print?</h2>
+          <p>DrySpool weighs the loaded spool. Add its empty weight to see the grams of filament left, then choose a usage rate to estimate your remaining print time.</p>
+        </div>
+        <figure class="weight-photo">
+          <img loading="lazy" src="assets/prototype-rollers-studio.jpg?v=assembly" width="1448" height="1086" alt="Two white rollers support the spool on the weighing platform" />
+          <figcaption><small>Print time estimate · Example</small>
+            <span><b>250 g</b>Filament left</span>
+            <span><b>15 g/h</b>Assumed usage</span>
+            <span><b>16 h 40 min</b>Print time</span>
+          </figcaption>
+        </figure>
+      </section>
+      <section class="story tag-story" id="rewritable" data-reveal>
+        <div class="story-copy">
+          <p class="topic">Rewritable NFC</p>
+          <h2>New spool.<br>Same tag.</h2>
+          <p>The box reads the spool’s material and color when you load it. Moving the tag to a new spool? Give it a new material, color and starting weight right from the dashboard.</p>
+          <a class="story-action" href="https://dryspool-guest-demo.vercel.app/#:~:text=Reuse%20this%20tag">Try rewriting a demo tag ↗</a>
+        </div>
+        <figure class="tag-comparison" aria-label="One rewritable tag, two example spool profiles">
+          <div class="tag-profile previous">
+            <small>Previous spool</small><strong>PLA</strong>
+            <span class="sample-color">Natural white</span>
+            <p><b>300 g</b> starting weight</p>
+          </div>
+          <div class="tag-center"><div class="tag-inlay" role="img" aria-label="Close-up of the round NFC sticker on the spool"></div><small>NTAG215</small></div>
+          <div class="tag-profile next">
+            <small>Next spool</small><strong>PETG</strong>
+            <span class="sample-color">Cobalt blue</span>
+            <p><b>1,000 g</b> starting weight</p>
+          </div>
+        </figure>
+      </section>
+      <section class="story climate-story" id="conditions" data-reveal>
+        <div class="story-copy">
+          <p class="topic">Box climate</p>
+          <h2>See what the filament feels.</h2>
+          <p>Check temperature and relative humidity from your browser while the spool stays in the box.</p>
+        </div>
+        <figure><img loading="lazy" src="assets/box-climate-dashboard.jpg" width="1586" height="992" alt="DrySpool beside a laptop displaying 33.5% relative humidity and a box temperature of 21.5 °C" /></figure>
+      </section>
+      <section class="story fan-story" id="auto-fan" data-reveal>
+        <div class="fan-example" aria-label="PETG automatic fan example">
+          <p class="topic">PETG · Auto mode</p>
+          <div><span>Humidity rises to</span><b>20% <small>RH</small></b><strong>Fan on</strong></div>
+          <div><span>Humidity falls to</span><b>15% <small>RH</small></b><strong>Fan off</strong></div>
+        </div>
+        <div class="story-copy">
+          <p class="topic">Automatic fan</p>
+          <h2>Airflow when the spool needs it.</h2>
+          <p>Auto uses the material’s humidity thresholds. The fan circulates air past the desiccant when humidity rises and stops when it falls to the lower threshold.</p>
+          <p class="test-note">In three prototype tests, the dashboard showed device confirmation 1.02–1.44 seconds after a fan-mode change.</p>
+          <a class="story-action" href="#studio-climate">Try it in Spool Studio ↓</a>
+        </div>
+      </section>
+      <nav class="story-links" aria-label="Explore features">
+        <a href="#remaining"><span>Filament </span>weight</a>
+        <a href="#rewritable"><span>Reusable </span>NFC</a>
+        <a href="#conditions"><span>Box </span>climate</a>
+        <a href="#studio-climate" data-chapter="auto-fan"><span>Automatic </span>fan</a>
+      </nav>
+      </div>
+      <section id="film" class="section">
+        <div class="filmhead">
+          <h2 id="video">DrySpool in action.</h2>
+          <a href="https://drive.google.com/file/d/1d9Hle0mNCJHMih4YR97gTxsU6YuqLrdL/view?usp=sharing" target="_blank" rel="noopener noreferrer">Watch on Google Drive &#8599;</a>
+          <label class="pick"
+            >Preview a local video<input
+              id="chooseFilm"
+              type="file"
+              accept="video/*"
+          /></label>
+        </div>
+        <div class="filmstage">
+          <iframe id="poster" style="width:100%;aspect-ratio:16/9;border:0" src="https://drive.google.com/file/d/1d9Hle0mNCJHMih4YR97gTxsU6YuqLrdL/preview" title="DrySpool final demonstration" loading="lazy" allow="fullscreen" allowfullscreen></iframe>
+          <video id="filmPlayer" controls playsinline hidden></video>
+        </div>
+      </section>
+      <section class="section lab" id="studio">
+        <div class="labhead">
+          <div>
+            <h2>Spool studio.</h2>
+            <p>Drag a spool into the box, or select one to load it.</p>
+          </div>
+          <span class="sim">Simulated readings · 300 g spools</span>
+        </div>
+        <div class="workbench">
+          <div class="bench">
+            <div class="rack" id="rack" aria-label="Spool shelf">
+              <button
+                class="spool"
+                data-id="pla"
+                aria-pressed="false"
+                draggable="true"
+              >
+                <img
+                  class="spool-photo"
+                  draggable="false"
+                  src="assets/spool-pla.png"
+                  alt=""
+                />
+                <span class="spool-name">White PLA</span
+                ><strong>120 g <small>left</small></strong>
+                <span class="fill-scale"
+                  ><meter
+                    min="0"
+                    max="300"
+                    value="120"
+                    aria-label="White PLA remaining in grams"
+                  ></meter
+                  ><span>40%</span></span
+                ></button
+              ><button
+                class="spool"
+                data-id="petg"
+                aria-pressed="false"
+                draggable="true"
+              >
+                <img
+                  class="spool-photo"
+                  draggable="false"
+                  src="assets/spool-petg.png"
+                  alt=""
+                />
+                <span class="spool-name">Blue PETG</span
+                ><strong>250 g <small>left</small></strong>
+                <span class="fill-scale"
+                  ><meter
+                    min="0"
+                    max="300"
+                    value="250"
+                    aria-label="Blue PETG remaining in grams"
+                  ></meter
+                  ><span>83%</span></span
+                >
+              </button>
+            </div>
+            <div class="target" id="target">
+              <div class="boxrender" id="box">
+                <img
+                  id="boxImg"
+                  src="assets/studio-r013-empty.webp"
+                  alt="Closed box shown with transparent panels, an empty weighing platform and a fan behind the front window"
+                />
+                <span class="installed-fan" aria-hidden="true"></span>
+                <span id="tagPosition" class="tag-position" hidden
+                  >NFC tag · far flange</span
+                >
+              </div>
+              <span class="enclosure-caption">Closed box · transparent view</span>
+              <p id="hint">Drop spool here</p>
+              <button id="unload" class="unload" disabled>Remove spool</button>
+            </div>
+            <fieldset class="environment" id="studio-climate" tabindex="-1">
+              <legend>Simulate the environment</legend>
+              <div class="environment-body">
+                <div class="sliders">
+                  <label for="rh"
+                    >Relative humidity
+                    <output id="rhSetting" for="rh">18%</output></label
+                  ><input
+                    id="rh"
+                    type="range"
+                    min="5"
+                    max="85"
+                    value="18"
+                    aria-valuetext="18 percent relative humidity"
+                  /><label for="temp"
+                    >Temperature
+                    <output id="tempSetting" for="temp">21 °C</output></label
+                  ><input
+                    id="temp"
+                    type="range"
+                    min="10"
+                    max="45"
+                    value="21"
+                    aria-valuetext="21 degrees Celsius"
+                  />
+                </div>
+                <figure class="fan-detail">
+                  <span
+                    id="airGraphic"
+                    class="fan-render"
+                    aria-hidden="true"
+                  ></span>
+                  <figcaption>40 mm duct fan</figcaption>
+                </figure>
+              </div>
+            </fieldset>
+          </div>
+          <div class="dash">
+            <div class="dashhead">
+              <h3>DrySpool Box 1</h3>
+              <span class="state" id="state">No spool</span>
+            </div>
+            <div class="metrics">
+              <div class="tile primary">
+                <small>Filament left</small><b id="weight">—</b>
+              </div>
+              <div class="tile">
+                <small>Est. print time</small><b id="duration">—</b>
+              </div>
+              <div class="tile">
+                <small>Humidity</small><b id="rhValue">18% RH</b>
+              </div>
+              <div class="tile">
+                <small>Temperature</small><b id="tempValue">21 °C</b>
+              </div>
+            </div>
+            <div class="fan-status">
+              <strong id="fanStatus" role="status">Auto fan · Off</strong
+              ><span id="fanLimits">On at 40% RH · Off at 30%</span>
+            </div>
+            <div class="profile">
+              <span class="dot" id="dot" hidden></span
+              ><span id="material">No spool loaded</span>
+            </div>
+            <div
+              id="announce"
+              aria-live="polite"
+              style="
+                position: absolute;
+                clip-path: inset(50%);
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+              "
+            ></div>
+          </div>
+        </div>
+      </section>
+      <section class="section inside" id="inside">
+        <h2>Inside the box.</h2>
+        <div class="cutaways">
+          <div class="cutaway-nav" aria-label="CAD views">
+            <button
+              type="button"
+              data-shot="assembly"
+              aria-controls="shot-assembly"
+              aria-pressed="true"
+            >
+              Assembly</button
+            ><button
+              type="button"
+              data-shot="scale"
+              aria-controls="shot-scale"
+              aria-pressed="false"
+            >
+              Weighing</button
+            ><button
+              type="button"
+              data-shot="nfc"
+              aria-controls="shot-nfc"
+              aria-pressed="false"
+            >
+              NFC</button
+            ><button
+              type="button"
+              data-shot="air"
+              aria-controls="shot-air"
+              aria-pressed="false"
+            >
+              Airflow
+            </button>
+          </div>
+          <figure class="cutaway" id="shot-assembly">
+            <div class="assembly-render">
+              <img
+                src="assets/studio-r013-petg.webp"
+                width="720"
+                height="720"
+                alt="Closed R013 enclosure with the lid latched and the spool and circulation fan visible through the panels."
+              />
+              <span class="installed-fan" aria-hidden="true"></span>
+            </div>
+            <figcaption>
+              <span class="kicker">SolidWorks · R013</span>
+              <h3>Where the spool sits.</h3>
+              <p>
+                The lid latches against a continuous gasket. The panels are
+                shown transparent so you can see the spool resting on its
+                rollers and the fan beside it.
+              </p>
+            </figcaption>
+          </figure>
+          <figure class="cutaway" id="shot-scale" hidden>
+            <img
+              src="assets/r013-scale.webp"
+              width="1120"
+              height="760"
+              alt="Exploded detail of the rollers, platform and two orange load cells underneath."
+            />
+            <figcaption>
+              <span class="kicker">SolidWorks · R013</span>
+              <h3>Follow the load.</h3>
+              <p>
+                The two rollers carry the spool. Its weight passes through the
+                floating deck to the two load cells, shown in orange. The parts
+                are spaced apart here to reveal that path.
+              </p>
+            </figcaption>
+          </figure>
+          <figure class="cutaway" id="shot-nfc" hidden>
+            <img
+              src="assets/r013-nfc.webp"
+              width="1120"
+              height="760"
+              alt="An orange antenna ring sits concentrically around the spool hub. The ring and green reader board are spaced apart to show their alignment."
+            />
+            <figcaption>
+              <span class="kicker">R013 · Ring-tag concept</span>
+              <h3>A tag that turns with the spool.</h3>
+              <p>
+                The orange ring shows how a Prusa OpenPrintTag-style antenna
+                would sit on the spool, facing the green reader in the box.
+                Our prototype reads and writes NTAG215 stickers. Native
+                OpenPrintTag support would require a firmware update.
+              </p>
+            </figcaption>
+          </figure>
+          <figure class="cutaway" id="shot-air" hidden>
+            <img src="assets/r013-airflow-drawer.webp" width="1120" height="760"
+              alt="Two desiccant packs sit above their pulled-out drawer. Beside it, four dashed lines align the fan frame with the round opening in the duct partition." />
+            <figcaption>
+              <span class="kicker">SolidWorks · R013</span>
+              <h3>Two packs absorb moisture.</h3>
+              <p>
+                When humidity rises, the fan circulates air past the two
+                desiccant packs. They absorb moisture from the air around
+                the filament. Slide out the drawer to replace them.
+              </p>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="section results" id="s3-13">
+        <h2>On the test bench.</h2>
+        <div class="measurements">
+          <article>
+            <strong>2 tags</strong>
+            <h3>Spool identification</h3>
+            <p>White PLA and blue PETG both read back on the same box.</p>
+          </article>
+          <article>
+            <strong>1.74 g</strong>
+            <h3>Reference weight error</h3>
+            <p>
+              One support read 614.26 g with a 616 g reference. Full-range
+              accuracy and off-center loads still need testing.
+            </p>
+          </article>
+          <article>
+            <strong>580 ms</strong>
+            <h3>Fan acknowledgement</h3>
+            <p>
+              Time from a command to its matching device reply. Fan speed was
+              not measured.
+            </p>
+          </article>
+        </div>
+        <p class="lesson">
+          <b>What we'd change.</b> Build the second box alongside the first, and
+          test the weighing platform under uneven loads earlier.
+        </p>
+        <a class="txt" href="#s3-11">See the bench tests ↓</a>
+      </section>
+      <section class="section archive" id="appendix">
+        <h2>Appendix.</h2>
+        <div class="archive-group">
+          <h3>Product & team</h3>
+          <div>
+            <details class="entry" id="s3-1">
+              <summary>Team</summary>
+              <div class="entry-body">
+                <table class="t">
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th>Email</th>
+                      <th>Main contributions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Sirui Wu</td>
+                      <td>wu40@engineering.upenn.edu</td>
+                      <td>
+                        MVP firmware: sensors, two-channel weighing, NFC, cloud
+                        messaging and the web dashboard.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Zicong Zhang</td>
+                      <td>zhang89@seas.upenn.edu</td>
+                      <td>
+                        Enclosure CAD and assembly, closed-loop AI and power
+                        testing, dashboard.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Deepa Lokesha</td>
+                      <td>deepasr1@engineering.upenn.edu</td>
+                      <td>
+                        Early enclosure design and hardware integration, signed
+                        FOTA and Memfault fleet management, pitch decks and this
+                        website.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p class="mute">
+                  Team T06, DrySpool. Repository:
+                  <a href="https://github.com/ese5180/f26-t06-dry-spool"
+                    >github.com/ese5180/f26-t06-dry-spool</a
+                  >.
+                </p>
+              </div>
+            </details>
+            <details class="entry" id="s3-2">
+              <summary>Concept development</summary>
+              <div class="entry-body">
+                <h3>Description</h3>
+                <p>
+                  In a shared makerspace, a user choosing a spool needs to know
+                  whether enough filament remains for the next job. Staff need
+                  to see when stored material is exposed to high humidity.
+                </p>
 
-<div class="wrap doc">
-<aside class="toc" aria-label="Project milestones">
-  <p class="toc-h">Project record</p>
-  <ol>
-    <li><a href="#s3-1"><span>3.1</span>Team</a></li>
-    <li><a href="#s3-2"><span>3.2</span>Concept development</a></li>
-    <li><a href="#s3-3"><span>3.3</span>Pitch #1</a></li>
-    <li><a href="#s3-4"><span>3.4</span>MVP BOM</a></li>
-    <li><a href="#s3-5"><span>3.5</span>Wireless and secure updates</a></li>
-    <li><a href="#s3-6"><span>3.6</span>Fleet management</a></li>
-    <li><a href="#s3-7"><span>3.7</span>HIL testing with AI</a></li>
-    <li><a href="#s3-8"><span>3.8</span>Concept refinement</a></li>
-    <li><a href="#s3-9"><span>3.9</span>Pitch #2</a></li>
-    <li><a href="#s3-10"><span>3.10</span>Stakeholder meeting</a></li>
-    <li><a href="#s3-11"><span>3.11</span>MVP demo</a></li>
-    <li><a href="#s3-12"><span>3.12</span>Demo Day and prototype</a></li>
-    <li><a href="#s3-13"><span>3.13</span>Final report</a></li>
-  </ol>
-</aside>
+                <h3>Product name and function</h3>
+                <p>
+                  <b>DrySpool</b> measures remaining filament, temperature and
+                  humidity for one mounted spool at a time. A fan circulates air
+                  through desiccant, an NFC reader identifies interchangeable
+                  spools, and a web dashboard shows readings and controls the
+                  fan.
+                </p>
 
-<main class="content">
+                <h3>Target market and demographics</h3>
+                <ul class="facts">
+                  <li>
+                    <b>Users</b
+                    ><span
+                      >Students and makers choosing a spool before printing, and
+                      staff managing shared filament inventory.</span
+                    >
+                  </li>
+                  <li>
+                    <b>Buyers</b
+                    ><span
+                      >University makerspace managers, small businesses and
+                      print farms operating printer fleets.</span
+                    >
+                  </li>
+                  <li>
+                    <b>Initial market</b
+                    ><span
+                      >U.S. university laboratories and campus makerspaces, with
+                      a campus pilot as our next step.</span
+                    >
+                  </li>
+                  <li>
+                    <b>Sales channels</b
+                    ><span
+                      >Direct sales to labs, small businesses and print farms;
+                      accessory bundles through 3D-printer brands and
+                      resellers.</span
+                    >
+                  </li>
+                </ul>
+                <p class="mute">
+                  Our first campus estimate was $217,000–650,000 (four boxes per
+                  site at $149), with an early target of ten sites. The updated
+                  market model is in 3.9.
+                </p>
 
-<!-- 3.1 -->
-<section class="ms" id="s3-1">
-  <p class="num">3.1</p>
-  <h2>Team</h2>
-  <table class="t">
-    <thead><tr><th>Member</th><th>Email</th><th>Main contributions</th></tr></thead>
-    <tbody>
-      <tr><td>Sirui Wu</td><td>wu40@engineering.upenn.edu</td><td>MVP firmware: sensors, two-channel weighing, NFC, cloud messaging and the web dashboard.</td></tr>
-      <tr><td>Zicong Zhang</td><td>zhang89@seas.upenn.edu</td><td>Enclosure CAD and assembly, closed-loop AI and power testing, dashboard.</td></tr>
-      <tr><td>Deepa Lokesha</td><td>deepasr1@engineering.upenn.edu</td><td>Early enclosure design and hardware integration, signed FOTA and Memfault fleet management, pitch decks and this website.</td></tr>
-    </tbody>
-  </table>
-  <p class="mute">Team T06, DrySpool. Repository: <a href="https://github.com/ese5180/f26-t06-dry-spool">github.com/ese5180/f26-t06-dry-spool</a>.</p>
-</section>
+                <h3>Stakeholders</h3>
+                <p>
+                  Tex Kang, our Penn makerspace contact, discussed how students
+                  choose spools and what inventory information helps staff. His
+                  feedback is recorded in 3.10.
+                </p>
 
-<!-- 3.2 -->
-<section class="ms" id="s3-2">
-  <p class="num">3.2</p>
-  <h2>Concept development</h2>
+                <h3>System-level diagrams</h3>
+                <figure>
+                  <img
+                    loading="lazy"
+                    src="assets/system-diagram.jpg"
+                    alt="DrySpool device block diagram"
+                  />
+                  <figcaption>
+                    Device system. Filament path: spool in box, PTFE outlet,
+                    printer extruder. The printer pulls the filament and the
+                    spool turns freely.
+                  </figcaption>
+                </figure>
+                <figure class="gapt">
+                  <img
+                    loading="lazy"
+                    src="assets/data-flow.svg"
+                    alt="Data flow among the DK, nRF Cloud, Vercel, Supabase and the browser"
+                  />
+                  <figcaption>
+                    Wireless data path in the implemented system.
+                  </figcaption>
+                </figure>
+                <ul class="dots">
+                  <li>
+                    <b>Device connection:</b> CoAP/DTLS or MQTT/TLS, chosen at
+                    build time. The DK reports measurements and the applied fan
+                    state to nRF Cloud; commands return through a CoAP
+                    desired-state check or an MQTT subscription.
+                  </li>
+                  <li>
+                    <b>Dashboard refresh:</b> nRF Cloud sends a shadow change to
+                    our authenticated Vercel webhook, which records a change
+                    event in Supabase. Realtime tells the owner's browser which
+                    box changed, and the browser fetches fresh readings through
+                    the Vercel API after an ownership check.
+                  </li>
+                  <li>
+                    <b>Remote control:</b> the dashboard sends a command to
+                    Vercel, which checks ownership and writes the desired state.
+                    The DK applies it and acknowledges. Without Realtime, the
+                    dashboard polls every 5 s.
+                  </li>
+                </ul>
 
-  <h3>Description</h3>
-  <p>In a shared makerspace, a user choosing a spool needs to know whether enough filament remains for the next job. Staff need to see when stored material is exposed to high humidity.</p>
+                <h3>Power distribution</h3>
+                <p>
+                  A <b>5 V DC / 4 A</b> wall adapter enters through a 2.1 mm
+                  centre-positive barrel jack. The DK, fan and NFC main supply
+                  run from 5 V; a <b>TLV62569</b> buck converter provides
+                  <b>3.3 V</b> for the BME280, NAU7802 and NFC I/O. The DK's
+                  GPIO logic is 1.8 V, so a bidirectional level shifter joins it
+                  to the 3.3 V I²C bus, with a common ground.
+                </p>
 
-  <h3>Product name and function</h3>
-  <p><b>DrySpool</b> measures remaining filament, temperature and humidity for one mounted spool at a time. A fan circulates air through desiccant, an NFC reader identifies interchangeable spools, and a web dashboard shows readings and controls the fan.</p>
+                <h3>Security requirements</h3>
+                <ul class="ids">
+                  <li>
+                    <b>SEC-01</b>Devices accept only trusted, signed firmware
+                    updates and handle failed updates safely.
+                  </li>
+                  <li>
+                    <b>SEC-02</b>Private signing keys and service credentials
+                    stay out of the public repository.
+                  </li>
+                  <li>
+                    <b>SEC-03</b>Network services use authenticated access and
+                    protected communication, including TLS certificate
+                    verification.
+                  </li>
+                </ul>
 
-  <h3>Target market and demographics</h3>
-  <ul class="facts">
-    <li><b>Users</b><span>Students and makers choosing a spool before printing, and staff managing shared filament inventory.</span></li>
-    <li><b>Buyers</b><span>University makerspace managers, small businesses and print farms operating printer fleets.</span></li>
-    <li><b>Initial market</b><span>U.S. university laboratories and campus makerspaces, with a campus pilot as our next step.</span></li>
-    <li><b>Sales channels</b><span>Direct sales to labs, small businesses and print farms; accessory bundles through 3D-printer brands and resellers.</span></li>
-  </ul>
-  <p class="mute">Our first campus estimate was $217,000–650,000 (four boxes per site at $149), with an early target of ten sites. The updated market model is in 3.9.</p>
+                <h3>Hardware requirements (concept stage)</h3>
+                <ul class="ids">
+                  <li>
+                    <b>HRS-01</b>Course-compatible Nordic hardware with wireless
+                    connectivity; at least two working devices at MVP and four
+                    at final.
+                  </li>
+                  <li>
+                    <b>HRS-02</b>Remaining-filament estimation for the selected
+                    spool, with calibration and observed accuracy documented.
+                  </li>
+                  <li>
+                    <b>HRS-03</b>Temperature and humidity measurement and
+                    controlled moisture removal.
+                  </li>
+                  <li>
+                    <b>HRS-04</b>Suitable power, compatible interfaces and
+                    external flash for firmware-update staging.
+                  </li>
+                </ul>
 
-  <h3>Stakeholders</h3>
-  <p>Tex Kang, our Penn makerspace contact, discussed how students choose spools and what inventory information helps staff. His feedback is recorded in 3.10.</p>
+                <h3>Software requirements (concept stage)</h3>
+                <ul class="ids">
+                  <li>
+                    <b>SRS-01</b>Zephyr / NCS 3.4.x firmware that every member
+                    can build and flash.
+                  </li>
+                  <li>
+                    <b>SRS-02</b>Readings tied to the correct spool, manual
+                    identification with planned NFC, and clear handling of spool
+                    replacement and missing data.
+                  </li>
+                  <li>
+                    <b>SRS-03</b>Dashboard for filament, environment and device
+                    status, with basic local alerts.
+                  </li>
+                  <li>
+                    <b>SRS-04</b>Humidity control from sensor feedback, fault
+                    handling, and local operation during network loss.
+                  </li>
+                  <li>
+                    <b>SRS-05</b>Signed wireless updates and cloud diagnostics
+                    (versions, core dumps, critical data), with driver TDD and
+                    CI checks.
+                  </li>
+                </ul>
+                <p class="mute">
+                  The integrated MVP criteria that replaced these are in 3.8.
+                </p>
 
-  <h3>System-level diagrams</h3>
-  <figure><img src="assets/system-diagram.jpg" alt="DrySpool device block diagram"><figcaption>Device system. Filament path: spool in box, PTFE outlet, printer extruder. The printer pulls the filament and the spool turns freely.</figcaption></figure>
-  <figure class="gapt"><img src="assets/data-flow.svg" alt="Data flow among the DK, nRF Cloud, Vercel, Supabase and the browser"><figcaption>Wireless data path in the implemented system.</figcaption></figure>
-  <ul class="dots">
-    <li><b>Device connection:</b> CoAP/DTLS or MQTT/TLS, chosen at build time. The DK reports measurements and the applied fan state to nRF Cloud; commands return through a CoAP desired-state check or an MQTT subscription.</li>
-    <li><b>Dashboard refresh:</b> nRF Cloud sends a shadow change to our authenticated Vercel webhook, which records a change event in Supabase. Realtime tells the owner's browser which box changed, and the browser fetches fresh readings through the Vercel API after an ownership check.</li>
-    <li><b>Remote control:</b> the dashboard sends a command to Vercel, which checks ownership and writes the desired state. The DK applies it and acknowledges. Without Realtime, the dashboard polls every 5 s.</li>
-  </ul>
+                <h3>Constraints</h3>
+                <p>
+                  The primary market is shared campus printing. The
+                  mains-powered prototype runs Zephyr on the nRF7002 DK, uses
+                  Wi-Fi, and uses Memfault for diagnostics and signed releases.
+                </p>
+              </div>
+            </details>
+            <details class="entry" id="s3-12">
+              <summary>Demo Day and the prototype</summary>
+              <div class="entry-body">
+                <p>
+                  We pitched DrySpool to the panel and ran a live demo: mounting
+                  and identifying a spool, live weight, fan control and a fleet
+                  update. The printed enclosure holds one spool on rollers above
+                  two load cells, with the electronics in a tray above. Power
+                  enters through a barrel jack on the side, and the printer
+                  pulls filament out while the spool is weighed.
+                </p>
+                <div class="bento">
+                  <figure class="b-front">
+                    <img
+                      loading="lazy"
+                      src="assets/box-front.jpg"
+                      alt="Front of the DrySpool box with a spool on rollers"
+                    />
+                    <figcaption>
+                      Front: the spool on white rollers above the load-cell
+                      platform.
+                    </figcaption>
+                  </figure>
+                  <figure class="b-side">
+                    <img
+                      loading="lazy"
+                      src="assets/box-side.jpg"
+                      alt="Side of the box with the DC barrel jack"
+                    />
+                    <figcaption>
+                      Side: 5 V barrel jack on a printed mount, and the outlet
+                      slot.
+                    </figcaption>
+                  </figure>
+                  <figure class="b-top">
+                    <img
+                      loading="lazy"
+                      src="assets/box-top.jpg"
+                      alt="Electronics tray seen from above"
+                    />
+                    <figcaption>
+                      From above: nRF7002 DK and breadboard over the roller bay.
+                    </figcaption>
+                  </figure>
+                  <figure class="b-wire">
+                    <img
+                      loading="lazy"
+                      src="assets/box-wiring.jpg"
+                      alt="Wiring close-up"
+                    />
+                    <figcaption>
+                      Wiring: I²C sensors, NAU7802 and the NFC reader.
+                    </figcaption>
+                  </figure>
+                </div>
+                <div class="three gapt">
+                  <figure>
+                    <img
+                      loading="lazy"
+                      src="assets/cad-assembly-overview.jpg"
+                      alt="CAD full assembly"
+                    />
+                    <figcaption>CAD: full assembly.</figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      loading="lazy"
+                      src="assets/cad-roller-weighing-support.jpg"
+                      alt="CAD roller weighing support"
+                    />
+                    <figcaption>
+                      CAD: rollers on the load-cell support.
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      loading="lazy"
+                      src="assets/cad-filament-outlet.jpg"
+                      alt="CAD filament outlet"
+                    />
+                    <figcaption>CAD: filament outlet.</figcaption>
+                  </figure>
+                </div>
+                <h3>The dashboard</h3>
+                <div class="two">
+                  <figure>
+                    <img
+                      loading="lazy"
+                      src="assets/app-monitor.jpg"
+                      alt="Dashboard monitor view"
+                    />
+                    <figcaption>
+                      Monitor: humidity, temperature, grams left and estimated
+                      print time.
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      loading="lazy"
+                      src="assets/app-controls.jpg"
+                      alt="Dashboard filament and fan controls"
+                    />
+                    <figcaption>
+                      Filament record, fan mode and firmware update.
+                    </figcaption>
+                  </figure>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="archive-group">
+          <h3>Implementation & validation</h3>
+          <div>
+            <details class="entry" id="s3-8">
+              <summary>Concept refinement</summary>
+              <div class="entry-body">
+                <p>
+                  The prototype moved from manual spool selection to repeatable
+                  identification by tag UID. One calibrated platform serves
+                  interchangeable spools, and the assembled design uses fan
+                  circulation with replaceable desiccant. Heated drying and a
+                  multi-spool enclosure remain future options.
+                </p>
 
-  <h3>Power distribution</h3>
-  <p>A <b>5 V DC / 4 A</b> wall adapter enters through a 2.1 mm centre-positive barrel jack. The DK, fan and NFC main supply run from 5 V; a <b>TLV62569</b> buck converter provides <b>3.3 V</b> for the BME280, NAU7802 and NFC I/O. The DK's GPIO logic is 1.8 V, so a bidirectional level shifter joins it to the 3.3 V I²C bus, with a common ground.</p>
+                <h3>Hardware criteria for the integrated box</h3>
+                <table class="t">
+                  <tbody>
+                    <tr>
+                      <td class="id">HRS-01</td>
+                      <td>
+                        One nRF7002 DK identifies spools one at a time using
+                        7-byte NTAG215 UIDs.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="id">HRS-02</td>
+                      <td>
+                        Two NAU7802 channels calibrated separately and summed.
+                        Target ±5 g stationary error and up to 10 kg gross; the
+                        current NFC profile accepts up to 5000 g.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="id">HRS-03</td>
+                      <td>
+                        Measure temperature and humidity, and verify that the
+                        fan physically starts and stops.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="id">HRS-04</td>
+                      <td>
+                        Fit one spool on rollers, in an envelope of about 250 mm
+                        diameter × 100 mm width.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="id">HRS-05</td>
+                      <td>
+                        Supply controller and fan from 5 V, regulate peripheral
+                        rails to 3.3 V, and translate the DK logic levels.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
 
-  <h3>Security requirements</h3>
-  <ul class="ids">
-    <li><b>SEC-01</b>Devices accept only trusted, signed firmware updates and handle failed updates safely.</li>
-    <li><b>SEC-02</b>Private signing keys and service credentials stay out of the public repository.</li>
-    <li><b>SEC-03</b>Network services use authenticated access and protected communication, including TLS certificate verification.</li>
-  </ul>
+                <h3>Software criteria for the integrated box</h3>
+                <table class="t">
+                  <tbody>
+                    <tr>
+                      <td class="id">SRS-01</td>
+                      <td>
+                        Publish a gross weight only after both channels return
+                        valid samples.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="id">SRS-02 / 03</td>
+                      <td>
+                        Detect mounting at ≥ 80 g and unloading at ≤ 20 g;
+                        confirm the UID before binding a stable weight; verify
+                        tag writes by reading them back.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="id">SRS-04</td>
+                      <td>
+                        Run fan hysteresis locally with material-specific or
+                        custom humidity limits; invalid humidity turns the fan
+                        off in Auto.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="id">SRS-05 / 06</td>
+                      <td>
+                        Show fresh data, mark readings 45 s or older as offline,
+                        authorise commands by owner and box, and match fan
+                        acknowledgements to the request ID.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="id">SRS-07</td>
+                      <td>
+                        Verify the signed application, confirm a healthy trial
+                        boot, and keep version and fault diagnostics in
+                        Memfault.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
 
-  <h3>Hardware requirements (concept stage)</h3>
-  <ul class="ids">
-    <li><b>HRS-01</b>Course-compatible Nordic hardware with wireless connectivity; at least two working devices at MVP and four at final.</li>
-    <li><b>HRS-02</b>Remaining-filament estimation for the selected spool, with calibration and observed accuracy documented.</li>
-    <li><b>HRS-03</b>Temperature and humidity measurement and controlled moisture removal.</li>
-    <li><b>HRS-04</b>Suitable power, compatible interfaces and external flash for firmware-update staging.</li>
-  </ul>
+                <h3>Power budget</h3>
+                <p>
+                  The 5 V / 4 A supply gives 20 W of input capacity. The PPK2
+                  experiment measured the DK in two firmware configurations; the
+                  assembled box's peak draw with fan, radio and reader active
+                  has not been measured yet.
+                </p>
 
-  <h3>Software requirements (concept stage)</h3>
-  <ul class="ids">
-    <li><b>SRS-01</b>Zephyr / NCS 3.4.x firmware that every member can build and flash.</li>
-    <li><b>SRS-02</b>Readings tied to the correct spool, manual identification with planned NFC, and clear handling of spool replacement and missing data.</li>
-    <li><b>SRS-03</b>Dashboard for filament, environment and device status, with basic local alerts.</li>
-    <li><b>SRS-04</b>Humidity control from sensor feedback, fault handling, and local operation during network loss.</li>
-    <li><b>SRS-05</b>Signed wireless updates and cloud diagnostics (versions, core dumps, critical data), with driver TDD and CI checks.</li>
-  </ul>
-  <p class="mute">The integrated MVP criteria that replaced these are in 3.8.</p>
+                <h3>Software BOM</h3>
+                <p>
+                  nRF Cloud for telemetry and commands, Memfault for diagnostics
+                  and OTA, Vercel for the dashboard and its API, and Supabase
+                  for accounts, ownership and change notifications. We budgeted
+                  about $0.10 per box per month for nRF Cloud and Memfault.
+                </p>
 
-  <h3>Constraints</h3>
-  <p>The primary market is shared campus printing. The mains-powered prototype runs Zephyr on the nRF7002 DK, uses Wi-Fi, and uses Memfault for diagnostics and signed releases.</p>
-</section>
+                <h3>Financial model</h3>
+                <table class="t">
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Figure</th>
+                      <th>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Hardware price</td>
+                      <td class="v">$179</td>
+                      <td>
+                        Weighing, humidity, fan and desiccant, NFC and Wi-Fi.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Build cost</td>
+                      <td class="v">~$105</td>
+                      <td>Estimated per box, including NFC.</td>
+                    </tr>
+                    <tr>
+                      <td>Gross profit</td>
+                      <td class="v">$74 (41%)</td>
+                      <td>$179 − $105.</td>
+                    </tr>
+                    <tr>
+                      <td>Pro subscription</td>
+                      <td class="v">$4.99 / month</td>
+                      <td>
+                        Low-filament alerts, history, fleet dashboard, NFC
+                        inventory. Free tier: live grams, humidity and fan
+                        control.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Three-year revenue</td>
+                      <td class="v">~$359</td>
+                      <td>Per box with continuous Pro.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </details>
+            <details class="entry" id="s3-11">
+              <summary>MVP demo</summary>
+              <div class="entry-body">
+                <p>We completed our live MVP demonstration with the TA.</p>
 
-<!-- 3.3 -->
-<section class="ms" id="s3-3">
-  <p class="num">3.3</p>
-  <h2>Pitch #1</h2>
-  <p>Our first pitch introduced a standalone, single-spool box for existing printers. It focused on shared labs as first customers and proposed home makers and print farms as later markets.</p>
-</section>
+                <h3>Implemented functions</h3>
+                <ul class="dots">
+                  <li>BME280 temperature and humidity sensing.</li>
+                  <li>
+                    Two load cells on NAU7802 channels A and B, calibrated
+                    separately and summed for one spool.
+                  </li>
+                  <li>
+                    Local fan control, spool selection, calibration and saved
+                    thresholds.
+                  </li>
+                  <li>
+                    Wi-Fi telemetry and fan control through nRF Cloud (CoAP/DTLS
+                    by default, MQTT/TLS selectable).
+                  </li>
+                  <li>
+                    Signed firmware updates and diagnostics through Memfault.
+                  </li>
+                  <li>
+                    Account-scoped dashboard with filament editing, live updates
+                    through Supabase Realtime and polling fallback.
+                  </li>
+                  <li>
+                    ST25R200 reader for NTAG215 spool identity: verified reads
+                    and writes, blank-tag setup, and remaining mass tracked
+                    against a per-spool baseline.
+                  </li>
+                </ul>
 
-<!-- 3.4 -->
-<section class="ms" id="s3-4">
-  <p class="num">3.4</p>
-  <h2>MVP BOM</h2>
-  <p>The first procurement list named a PN532 reader, NTAG213 stickers and an HX711 load-cell amplifier. During integration we moved to an <b>ST25R200</b> reader, <b>NTAG215</b> tags and a dual-channel <b>NAU7802</b>.</p>
-  <table class="t">
-    <thead><tr><th>Function</th><th>Part in the final prototype</th></tr></thead>
-    <tbody>
-      <tr><td>Controller and Wi-Fi</td><td>nRF7002 DK (nRF5340 + nRF7002)</td></tr>
-      <tr><td>Weighing</td><td>2 load cells on one NAU7802 24-bit ADC (channels A and B)</td></tr>
-      <tr><td>Temperature and humidity</td><td>BME280</td></tr>
-      <tr><td>Spool identity</td><td>ST25R200 NFC reader on SPI, one NTAG215 tag per spool</td></tr>
-      <tr><td>Drying</td><td>Circulation fan with replaceable desiccant</td></tr>
-      <tr><td>Power</td><td>5 V / 4 A adapter, barrel jack, TLV62569 3.3 V buck, level shifter</td></tr>
-      <tr><td>Mechanics</td><td>Printed enclosure with roller supports and a filament outlet</td></tr>
-    </tbody>
-  </table>
-</section>
+                <h3>Bench results</h3>
+                <table class="t">
+                  <tbody>
+                    <tr>
+                      <td class="v">67 / 68</td>
+                      <td>
+                        BME readings and complete scale samples in a five-minute
+                        MQTT run (Dec 1).
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="v">580 ms</td>
+                      <td>Fan command to matching acknowledgement.</td>
+                    </tr>
+                    <tr>
+                      <td class="v">614.26 g</td>
+                      <td>
+                        Reading for a 616 g reference on one support; a separate
+                        821 g load read 826 g.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="v">2 tags</td>
+                      <td>
+                        White PLA and blue PETG tags read back correctly on one
+                        box; live weight tracked 45–46 g with a 145 g empty
+                        spool.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p class="mute">
+                  We demonstrated one integrated box with several tagged spools;
+                  two integrated boxes running together were not recorded.
+                  Full-range accuracy, off-centre loading and repeatability are
+                  still open.
+                </p>
 
-<!-- 3.5 -->
-<section class="ms" id="s3-5">
-  <p class="num">3.5</p>
-  <h2>Wireless demo and secure firmware updates</h2>
-  <p>Our common Zephyr/NCS firmware combines Wi-Fi telemetry, MCUboot, external QSPI staging and Memfault release management. On hardware we showed a signed <b>0.1.0 → 0.1.1</b> update, its confirmation, and persistence after reset.</p>
-  <div class="stats">
-    <div><strong>39,308 B</strong><span>MCUboot, of its 64 KiB partition</span></div>
-    <div><strong>727,728 B</strong><span>non-secure application, of its 768 KiB region</span></div>
-    <div><strong>ECDSA-P256</strong><span>image signature, plus SHA-256 hash</span></div>
-  </div>
-  <p>The running application downloads the release over Wi-Fi/HTTPS into external flash. MCUboot verifies the staged image and starts a trial boot. The new image confirms itself only after settings load, the BME280 and both scale channels read, and the fan GPIO works. A reset before confirmation lets MCUboot roll back, and an interrupted download leaves the current image bootable.</p>
-  <div class="two">
-    <figure><img src="assets/boot-and-ota.svg" alt="OTA flow from release to confirmation or rollback"><figcaption>From release to a confirmed image, or a rollback.</figcaption></figure>
-    <figure><img src="assets/flash-memory-map.svg" alt="Flash memory map"><figcaption>The 896 KiB primary slot at 0x10000 holds 128 KiB secure and 768 KiB non-secure; the last 64 KiB holds TF-M storage, settings and the coredump area. Slot 1 is on external QSPI flash.</figcaption></figure>
-  </div>
-</section>
+                <h3>Tests</h3>
+                <p>
+                  Our pre-commit hook runs changed-file formatting checks,
+                  <b>14 host C test executables</b>, Clang static analysis, the
+                  dashboard tests and <b>two NFC QEMU Ztest suites</b>. Firmware
+                  tests cover fan control, calibration, telemetry, commands,
+                  NFC, MQTT recovery and OTA logic; dashboard tests cover
+                  ownership, API behaviour, events, filament and NFC.
+                </p>
 
-<!-- 3.6 -->
-<section class="ms" id="s3-6">
-  <p class="num">3.6</p>
-  <h2>Fleet management with Memfault</h2>
-  <p>In Memfault we select a device and inspect its software version, heartbeat metrics and reboot reasons. After a fault, a flash-backed coredump survives the reboot, uploads over HTTPS, and is decoded against the matching build's symbols. Releases are activated per cohort: the device in <b>deepa-test</b> advanced <b>0.1.2 → 0.1.3 → 0.1.4</b> while devices in <b>default</b> kept their release.</p>
-  <ul class="dots">
-    <li><b>Heartbeats</b> every 5 minutes with product metrics: humidity, temperature, filament grams, fan state, and sensor and cloud failure counters.</li>
-    <li><b>Reboot reasons</b> from the hardware reset cause.</li>
-    <li><b>Coredumps</b> stored in a dedicated flash partition and decoded in Memfault.</li>
-  </ul>
-  <div class="two">
-    <figure><img src="assets/ota-releases.jpg" alt="Memfault OTA releases and cohort coverage"><figcaption>Releases activated per cohort.</figcaption></figure>
-    <figure><img src="assets/coredump-trace.jpg" alt="Decoded coredump in Memfault"><figcaption>A decoded assert coredump.</figcaption></figure>
-    <figure><img src="assets/reboots.jpg" alt="Memfault reboot reasons"><figcaption>Reboot reasons per device.</figcaption></figure>
-    <figure><img src="assets/metrics-dump.jpg" alt="Heartbeat metrics on the device"><figcaption>Heartbeat metrics, including humidity.</figcaption></figure>
-  </div>
-  <figure class="gapt"><img src="assets/fleet-management.svg" alt="Memfault diagnostics and cohort rollout workflows"><figcaption>Diagnostics and cohort-based rollout.</figcaption></figure>
-</section>
+                <h3>Demo questions</h3>
+                <div class="qa">
+                  <details open>
+                    <summary>Why Wi-Fi, and which protocols?</summary>
+                    <p>
+                      A box stays beside a printer and must report after the
+                      user leaves, so each DK joins the site's Wi-Fi directly.
+                      The default build uses CoAP over DTLS; the push build uses
+                      MQTT over TLS to receive fan commands by subscription.
+                      Both use HTTPS for Memfault and firmware downloads. NFC-A
+                      identifies the spool when its tag reaches the reader.
+                    </p>
+                  </details>
+                  <details>
+                    <summary>How is a box secured?</summary>
+                    <p>
+                      Users sign in through Supabase Auth. Before any read or
+                      command, the server checks the user ID and box serial
+                      against the ownership table. Each DK has its own
+                      credentials, the cloud webhook checks a routing token,
+                      row-level security limits change notifications to the
+                      owner, and MCUboot accepts only images signed with our
+                      key.
+                    </p>
+                    <figure>
+                      <img
+                        loading="lazy"
+                        src="assets/security.svg"
+                        alt="Security checks"
+                      />
+                    </figure>
+                  </details>
+                  <details>
+                    <summary>How do bootloading and OTA work?</summary>
+                    <p>
+                      The application downloads its cohort's signed image over
+                      HTTPS into external flash and reboots. MCUboot checks the
+                      SHA-256 hash and ECDSA-P256 signature, then runs a trial.
+                      The image confirms only after settings, BME, both scale
+                      channels and the fan GPIO pass; otherwise MCUboot reverts.
+                    </p>
+                  </details>
+                  <details>
+                    <summary>How did we use closed-loop AI?</summary>
+                    <p>
+                      An AI-assisted firmware change, checked independently with
+                      UART, a logic analyzer and a PPK2 (see 3.7).
+                    </p>
+                  </details>
+                  <details>
+                    <summary>How do we manage the fleet?</summary>
+                    <p>
+                      Memfault shows each device's version, heartbeats and
+                      reboot reasons, decodes coredumps, and activates signed
+                      releases by cohort (see 3.6).
+                    </p>
+                  </details>
+                  <details>
+                    <summary>How does a reading reach the dashboard?</summary>
+                    <p>
+                      The DK timestamps each sample and publishes it to the nRF
+                      Cloud shadow, with history every 60 s. A shadow change
+                      triggers the Vercel webhook, Supabase Realtime tells the
+                      owner's browser which box changed, and the browser fetches
+                      fresh readings through the API. Fan commands carry a
+                      request ID and expiry; the DK applies the GPIO and reports
+                      the matching ID.
+                    </p>
+                  </details>
+                </div>
+              </div>
+            </details>
+            <details class="entry" id="s3-5">
+              <summary>Wireless demo and secure firmware updates</summary>
+              <div class="entry-body">
+                <p>
+                  Our common Zephyr/NCS firmware combines Wi-Fi telemetry,
+                  MCUboot, external QSPI staging and Memfault release
+                  management. On hardware we showed a signed
+                  <b>0.1.0 → 0.1.1</b> update, its confirmation, and persistence
+                  after reset.
+                </p>
+                <div class="stats">
+                  <div>
+                    <strong>39,308 B</strong
+                    ><span>MCUboot, of its 64 KiB partition</span>
+                  </div>
+                  <div>
+                    <strong>727,728 B</strong
+                    ><span>non-secure application, of its 768 KiB region</span>
+                  </div>
+                  <div>
+                    <strong>ECDSA-P256</strong
+                    ><span>image signature, plus SHA-256 hash</span>
+                  </div>
+                </div>
+                <p>
+                  The running application downloads the release over Wi-Fi/HTTPS
+                  into external flash. MCUboot verifies the staged image and
+                  starts a trial boot. The new image confirms itself only after
+                  settings load, the BME280 and both scale channels read, and
+                  the fan GPIO works. A reset before confirmation lets MCUboot
+                  roll back, and an interrupted download leaves the current
+                  image bootable.
+                </p>
+                <div class="two">
+                  <figure>
+                    <img
+                      loading="lazy"
+                      src="assets/boot-and-ota.svg"
+                      alt="OTA flow from release to confirmation or rollback"
+                    />
+                    <figcaption>
+                      From release to a confirmed image, or a rollback.
+                    </figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      loading="lazy"
+                      src="assets/flash-memory-map.svg"
+                      alt="Flash memory map"
+                    />
+                    <figcaption>
+                      The 896 KiB primary slot at 0x10000 holds 128 KiB secure
+                      and 768 KiB non-secure; the last 64 KiB holds TF-M
+                      storage, settings and the coredump area. Slot 1 is on
+                      external QSPI flash.
+                    </figcaption>
+                  </figure>
+                </div>
+              </div>
+            </details>
+            <details class="entry" id="s3-6">
+              <summary>Fleet management with Memfault</summary>
+              <div class="entry-body">
+                <p>
+                  In Memfault we select a device and inspect its software
+                  version, heartbeat metrics and reboot reasons. After a fault,
+                  a flash-backed coredump survives the reboot, uploads over
+                  HTTPS, and is decoded against the matching build's symbols.
+                  Releases are activated per cohort: the device in
+                  <b>deepa-test</b> advanced <b>0.1.2 → 0.1.3 → 0.1.4</b> while
+                  devices in <b>default</b> kept their release.
+                </p>
+                <ul class="dots">
+                  <li>
+                    <b>Heartbeats</b> every 5 minutes with product metrics:
+                    humidity, temperature, filament grams, fan state, and sensor
+                    and cloud failure counters.
+                  </li>
+                  <li><b>Reboot reasons</b> from the hardware reset cause.</li>
+                  <li>
+                    <b>Coredumps</b> stored in a dedicated flash partition and
+                    decoded in Memfault.
+                  </li>
+                </ul>
+                <div class="two">
+                  <figure>
+                    <img
+                      loading="lazy"
+                      src="assets/ota-releases.jpg"
+                      alt="Memfault OTA releases and cohort coverage"
+                    />
+                    <figcaption>Releases activated per cohort.</figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      loading="lazy"
+                      src="assets/coredump-trace.jpg"
+                      alt="Decoded coredump in Memfault"
+                    />
+                    <figcaption>A decoded assert coredump.</figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      loading="lazy"
+                      src="assets/reboots.jpg"
+                      alt="Memfault reboot reasons"
+                    />
+                    <figcaption>Reboot reasons per device.</figcaption>
+                  </figure>
+                  <figure>
+                    <img
+                      loading="lazy"
+                      src="assets/metrics-dump.jpg"
+                      alt="Heartbeat metrics on the device"
+                    />
+                    <figcaption>
+                      Heartbeat metrics, including humidity.
+                    </figcaption>
+                  </figure>
+                </div>
+                <figure class="gapt">
+                  <img
+                    loading="lazy"
+                    src="assets/fleet-management.svg"
+                    alt="Memfault diagnostics and cohort rollout workflows"
+                  />
+                  <figcaption>Diagnostics and cohort-based rollout.</figcaption>
+                </figure>
+              </div>
+            </details>
+            <details class="entry" id="s3-7">
+              <summary>Closing the loop: HIL testing with AI</summary>
+              <div class="entry-body">
+                <p>
+                  We gave a coding agent a measurable task: switch the BME280 to
+                  forced sampling and find out whether the box used less power.
+                  After it changed and built the firmware, UART showed the
+                  readings, a logic analyzer confirmed the sensor at address
+                  <b>0x77</b> (chip ID <b>0x60</b>), and a PPK2 measured current
+                  at the board input.
+                </p>
+                <div class="stats">
+                  <div>
+                    <strong>18.426 mA</strong
+                    ><span>normal sampling, five minutes at 3.6 V</span>
+                  </div>
+                  <div>
+                    <strong>18.086 mA</strong
+                    ><span>forced sampling, same conditions</span>
+                  </div>
+                  <div>
+                    <strong>0.44 %</strong
+                    ><span>difference with the first 30 s excluded</span>
+                  </div>
+                </div>
+                <p>
+                  The forced run also showed two sensor initialisations, so we
+                  need to repeat the experiment before claiming a battery-life
+                  improvement. Separately, the product runs its own local loop:
+                  in Auto, high humidity turns the fan on, low humidity turns it
+                  off, and the gap between the two thresholds prevents rapid
+                  switching.
+                </p>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="archive-group">
+          <h3>Venture & development history</h3>
+          <div>
+            <details class="entry" id="s3-3">
+              <summary>Pitch #1</summary>
+              <div class="entry-body">
+                <p>
+                  Our first pitch introduced a standalone, single-spool box for
+                  existing printers. It focused on shared labs as first
+                  customers and proposed home makers and print farms as later
+                  markets.
+                </p>
+              </div>
+            </details>
+            <details class="entry" id="s3-4">
+              <summary>MVP BOM</summary>
+              <div class="entry-body">
+                <p>
+                  The first procurement list named a PN532 reader, NTAG213
+                  stickers and an HX711 load-cell amplifier. During integration
+                  we moved to an <b>ST25R200</b> reader, <b>NTAG215</b> tags and
+                  a dual-channel <b>NAU7802</b>.
+                </p>
+                <table class="t">
+                  <thead>
+                    <tr>
+                      <th>Function</th>
+                      <th>Part in the final prototype</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Controller and Wi-Fi</td>
+                      <td>nRF7002 DK (nRF5340 + nRF7002)</td>
+                    </tr>
+                    <tr>
+                      <td>Weighing</td>
+                      <td>
+                        2 load cells on one NAU7802 24-bit ADC (channels A and
+                        B)
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Temperature and humidity</td>
+                      <td>BME280</td>
+                    </tr>
+                    <tr>
+                      <td>Spool identity</td>
+                      <td>
+                        ST25R200 NFC reader on SPI, one NTAG215 tag per spool
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Drying</td>
+                      <td>Circulation fan with replaceable desiccant</td>
+                    </tr>
+                    <tr>
+                      <td>Power</td>
+                      <td>
+                        5 V / 4 A adapter, barrel jack, TLV62569 3.3 V buck,
+                        level shifter
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Mechanics</td>
+                      <td>
+                        Printed enclosure with roller supports and a filament
+                        outlet
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </details>
+            <details class="entry" id="s3-9">
+              <summary>Pitch #2</summary>
+              <div class="entry-body">
+                <h3>Market sizing</h3>
+                <p>
+                  Year-one value per box is about <b>$239</b>: $179 hardware
+                  plus $60 of Pro subscription.
+                </p>
+                <table class="t">
+                  <thead>
+                    <tr>
+                      <th>Segment</th>
+                      <th>Assumption</th>
+                      <th>Boxes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>University labs</td>
+                      <td>3,633 universities × 10 boxes</td>
+                      <td class="v">36,330</td>
+                    </tr>
+                    <tr>
+                      <td>Small businesses and print farms</td>
+                      <td>~20,000 sites × 5 boxes</td>
+                      <td class="v">100,000</td>
+                    </tr>
+                    <tr>
+                      <td>Makers with two or more printers</td>
+                      <td>~150,000 users × 1 box</td>
+                      <td class="v">150,000</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div class="stats">
+                  <div>
+                    <strong>$68M</strong><span>TAM, about 286,000 boxes</span>
+                  </div>
+                  <div>
+                    <strong>$33M</strong
+                    ><span>SAM, labs and businesses (~136,000 boxes)</span>
+                  </div>
+                  <div>
+                    <strong>$325K</strong
+                    ><span>SOM in year 3, 1% of SAM (~1,360 boxes)</span>
+                  </div>
+                </div>
+                <p class="mute">
+                  University count from NCES 2022–23; business and maker counts,
+                  boxes per customer and adoption are our planning assumptions.
+                </p>
 
-<!-- 3.7 -->
-<section class="ms" id="s3-7">
-  <p class="num">3.7</p>
-  <h2>Closing the loop: HIL testing with AI</h2>
-  <p>We gave a coding agent a measurable task: switch the BME280 to forced sampling and find out whether the box used less power. After it changed and built the firmware, UART showed the readings, a logic analyzer confirmed the sensor at address <b>0x77</b> (chip ID <b>0x60</b>), and a PPK2 measured current at the board input.</p>
-  <div class="stats">
-    <div><strong>18.426 mA</strong><span>normal sampling, five minutes at 3.6 V</span></div>
-    <div><strong>18.086 mA</strong><span>forced sampling, same conditions</span></div>
-    <div><strong>0.44 %</strong><span>difference with the first 30 s excluded</span></div>
-  </div>
-  <p>The forced run also showed two sensor initialisations, so we need to repeat the experiment before claiming a battery-life improvement. Separately, the product runs its own local loop: in Auto, high humidity turns the fan on, low humidity turns it off, and the gap between the two thresholds prevents rapid switching.</p>
-</section>
+                <h3>Competitive positioning</h3>
+                <table class="t">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>What it does</th>
+                      <th>How DrySpool differs</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Bambu AMS 2 Pro</td>
+                      <td>
+                        Filament handling and drying in the Bambu ecosystem.
+                      </td>
+                      <td>
+                        A standalone box for any printer brand, with weighing
+                        and tagged-spool records.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>SUNLU S4</td>
+                      <td>Heated filament drying.</td>
+                      <td>
+                        Remaining-mass tracking, NFC identity and a shared
+                        dashboard.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>SpoolEase</td>
+                      <td>Spool identification and weight tracking.</td>
+                      <td>
+                        Adds an enclosure, humidity sensing and local fan
+                        control.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
 
-<!-- 3.8 -->
-<section class="ms" id="s3-8">
-  <p class="num">3.8</p>
-  <h2>Concept refinement</h2>
-  <p>The prototype moved from manual spool selection to repeatable identification by tag UID. One calibrated platform serves interchangeable spools, and the assembled design uses fan circulation with replaceable desiccant. Heated drying and a multi-spool enclosure remain future options.</p>
-
-  <h3>Hardware criteria for the integrated box</h3>
-  <table class="t">
-    <tbody>
-      <tr><td class="id">HRS-01</td><td>One nRF7002 DK identifies spools one at a time using 7-byte NTAG215 UIDs.</td></tr>
-      <tr><td class="id">HRS-02</td><td>Two NAU7802 channels calibrated separately and summed. Target ±5 g stationary error and up to 10 kg gross; the current NFC profile accepts up to 5000 g.</td></tr>
-      <tr><td class="id">HRS-03</td><td>Measure temperature and humidity, and verify that the fan physically starts and stops.</td></tr>
-      <tr><td class="id">HRS-04</td><td>Fit one spool on rollers, in an envelope of about 250 mm diameter × 100 mm width.</td></tr>
-      <tr><td class="id">HRS-05</td><td>Supply controller and fan from 5 V, regulate peripheral rails to 3.3 V, and translate the DK logic levels.</td></tr>
-    </tbody>
-  </table>
-
-  <h3>Software criteria for the integrated box</h3>
-  <table class="t">
-    <tbody>
-      <tr><td class="id">SRS-01</td><td>Publish a gross weight only after both channels return valid samples.</td></tr>
-      <tr><td class="id">SRS-02 / 03</td><td>Detect mounting at ≥ 80 g and unloading at ≤ 20 g; confirm the UID before binding a stable weight; verify tag writes by reading them back.</td></tr>
-      <tr><td class="id">SRS-04</td><td>Run fan hysteresis locally with material-specific or custom humidity limits; invalid humidity turns the fan off in Auto.</td></tr>
-      <tr><td class="id">SRS-05 / 06</td><td>Show fresh data, mark readings 45 s or older as offline, authorise commands by owner and box, and match fan acknowledgements to the request ID.</td></tr>
-      <tr><td class="id">SRS-07</td><td>Verify the signed application, confirm a healthy trial boot, and keep version and fault diagnostics in Memfault.</td></tr>
-    </tbody>
-  </table>
-
-  <h3>Power budget</h3>
-  <p>The 5 V / 4 A supply gives 20 W of input capacity. The PPK2 experiment measured the DK in two firmware configurations; the assembled box's peak draw with fan, radio and reader active has not been measured yet.</p>
-
-  <h3>Software BOM</h3>
-  <p>nRF Cloud for telemetry and commands, Memfault for diagnostics and OTA, Vercel for the dashboard and its API, and Supabase for accounts, ownership and change notifications. We budgeted about $0.10 per box per month for nRF Cloud and Memfault.</p>
-
-  <h3>Financial model</h3>
-  <table class="t">
-    <thead><tr><th>Item</th><th>Figure</th><th>Notes</th></tr></thead>
-    <tbody>
-      <tr><td>Hardware price</td><td class="v">$179</td><td>Weighing, humidity, fan and desiccant, NFC and Wi-Fi.</td></tr>
-      <tr><td>Build cost</td><td class="v">~$105</td><td>Estimated per box, including NFC.</td></tr>
-      <tr><td>Gross profit</td><td class="v">$74 (41%)</td><td>$179 − $105.</td></tr>
-      <tr><td>Pro subscription</td><td class="v">$4.99 / month</td><td>Low-filament alerts, history, fleet dashboard, NFC inventory. Free tier: live grams, humidity and fan control.</td></tr>
-      <tr><td>Three-year revenue</td><td class="v">~$359</td><td>Per box with continuous Pro.</td></tr>
-    </tbody>
-  </table>
-</section>
-
-<!-- 3.9 -->
-<section class="ms" id="s3-9">
-  <p class="num">3.9</p>
-  <h2>Pitch #2</h2>
-  <h3>Market sizing</h3>
-  <p>Year-one value per box is about <b>$239</b>: $179 hardware plus $60 of Pro subscription.</p>
-  <table class="t">
-    <thead><tr><th>Segment</th><th>Assumption</th><th>Boxes</th></tr></thead>
-    <tbody>
-      <tr><td>University labs</td><td>3,633 universities × 10 boxes</td><td class="v">36,330</td></tr>
-      <tr><td>Small businesses and print farms</td><td>~20,000 sites × 5 boxes</td><td class="v">100,000</td></tr>
-      <tr><td>Makers with two or more printers</td><td>~150,000 users × 1 box</td><td class="v">150,000</td></tr>
-    </tbody>
-  </table>
-  <div class="stats">
-    <div><strong>$68M</strong><span>TAM, about 286,000 boxes</span></div>
-    <div><strong>$33M</strong><span>SAM, labs and businesses (~136,000 boxes)</span></div>
-    <div><strong>$325K</strong><span>SOM in year 3, 1% of SAM (~1,360 boxes)</span></div>
-  </div>
-  <p class="mute">University count from NCES 2022–23; business and maker counts, boxes per customer and adoption are our planning assumptions.</p>
-
-  <h3>Competitive positioning</h3>
-  <table class="t">
-    <thead><tr><th>Product</th><th>What it does</th><th>How DrySpool differs</th></tr></thead>
-    <tbody>
-      <tr><td>Bambu AMS 2 Pro</td><td>Filament handling and drying in the Bambu ecosystem.</td><td>A standalone box for any printer brand, with weighing and tagged-spool records.</td></tr>
-      <tr><td>SUNLU S4</td><td>Heated filament drying.</td><td>Remaining-mass tracking, NFC identity and a shared dashboard.</td></tr>
-      <tr><td>SpoolEase</td><td>Spool identification and weight tracking.</td><td>Adds an enclosure, humidity sensing and local fan control.</td></tr>
-    </tbody>
-  </table>
-
-  <h3>Future development</h3>
-  <p>Next steps: a <b>campus pilot</b>, <b>heated drying</b>, <b>multi-spool boxes</b> and <b>automatic spool switching</b>. Today's box holds one spool at a time and has no heater.</p>
-</section>
-
-<!-- 3.10 -->
-<section class="ms" id="s3-10">
-  <p class="num">3.10</p>
-  <h2>Stakeholder meeting</h2>
-  <blockquote>“Show grams remaining and flag high humidity.”<cite>Tex Kang, Penn makerspace</cite></blockquote>
-  <p>We prioritised remaining mass and humidity on the dashboard and used humidity thresholds for local fan control. This feedback motivates the proposed alert service; it does not yet establish willingness to pay.</p>
-</section>
-
-<!-- 3.11 -->
-<section class="ms" id="s3-11">
-  <p class="num">3.11</p>
-  <h2>MVP demo</h2>
-  <p>We completed our live MVP demonstration with the TA.</p>
-
-  <h3>Implemented functions</h3>
-  <ul class="dots">
-    <li>BME280 temperature and humidity sensing.</li>
-    <li>Two load cells on NAU7802 channels A and B, calibrated separately and summed for one spool.</li>
-    <li>Local fan control, spool selection, calibration and saved thresholds.</li>
-    <li>Wi-Fi telemetry and fan control through nRF Cloud (CoAP/DTLS by default, MQTT/TLS selectable).</li>
-    <li>Signed firmware updates and diagnostics through Memfault.</li>
-    <li>Account-scoped dashboard with filament editing, live updates through Supabase Realtime and polling fallback.</li>
-    <li>ST25R200 reader for NTAG215 spool identity: verified reads and writes, blank-tag setup, and remaining mass tracked against a per-spool baseline.</li>
-  </ul>
-
-  <h3>Bench results</h3>
-  <table class="t">
-    <tbody>
-      <tr><td class="v">67 / 68</td><td>BME readings and complete scale samples in a five-minute MQTT run (Dec 1).</td></tr>
-      <tr><td class="v">580 ms</td><td>Fan command to matching acknowledgement.</td></tr>
-      <tr><td class="v">614.26 g</td><td>Reading for a 616 g reference on one support; a separate 821 g load read 826 g.</td></tr>
-      <tr><td class="v">2 tags</td><td>White PLA and blue PETG tags read back correctly on one box; live weight tracked 45–46 g with a 145 g empty spool.</td></tr>
-    </tbody>
-  </table>
-  <p class="mute">We demonstrated one integrated box with several tagged spools; two integrated boxes running together were not recorded. Full-range accuracy, off-centre loading and repeatability are still open.</p>
-
-  <h3>Tests</h3>
-  <p>Our pre-commit hook runs changed-file formatting checks, <b>14 host C test executables</b>, Clang static analysis, the dashboard tests and <b>two NFC QEMU Ztest suites</b>. Firmware tests cover fan control, calibration, telemetry, commands, NFC, MQTT recovery and OTA logic; dashboard tests cover ownership, API behaviour, events, filament and NFC.</p>
-
-  <h3>Demo questions</h3>
-  <div class="qa">
-    <details open><summary>Why Wi-Fi, and which protocols?</summary><p>A box stays beside a printer and must report after the user leaves, so each DK joins the site's Wi-Fi directly. The default build uses CoAP over DTLS; the push build uses MQTT over TLS to receive fan commands by subscription. Both use HTTPS for Memfault and firmware downloads. NFC-A identifies the spool when its tag reaches the reader.</p></details>
-    <details><summary>How is a box secured?</summary><p>Users sign in through Supabase Auth. Before any read or command, the server checks the user ID and box serial against the ownership table. Each DK has its own credentials, the cloud webhook checks a routing token, row-level security limits change notifications to the owner, and MCUboot accepts only images signed with our key.</p><figure><img src="assets/security.svg" alt="Security checks"></figure></details>
-    <details><summary>How do bootloading and OTA work?</summary><p>The application downloads its cohort's signed image over HTTPS into external flash and reboots. MCUboot checks the SHA-256 hash and ECDSA-P256 signature, then runs a trial. The image confirms only after settings, BME, both scale channels and the fan GPIO pass; otherwise MCUboot reverts.</p></details>
-    <details><summary>How did we use closed-loop AI?</summary><p>An AI-assisted firmware change, checked independently with UART, a logic analyzer and a PPK2 (see 3.7).</p></details>
-    <details><summary>How do we manage the fleet?</summary><p>Memfault shows each device's version, heartbeats and reboot reasons, decodes coredumps, and activates signed releases by cohort (see 3.6).</p></details>
-    <details><summary>How does a reading reach the dashboard?</summary><p>The DK timestamps each sample and publishes it to the nRF Cloud shadow, with history every 60 s. A shadow change triggers the Vercel webhook, Supabase Realtime tells the owner's browser which box changed, and the browser fetches fresh readings through the API. Fan commands carry a request ID and expiry; the DK applies the GPIO and reports the matching ID.</p></details>
-  </div>
-</section>
-
-<!-- 3.12 -->
-<section class="ms" id="s3-12">
-  <p class="num">3.12</p>
-  <h2>Demo Day and the prototype</h2>
-  <p>We pitched DrySpool to the panel and ran a live demo: mounting and identifying a spool, live weight, fan control and a fleet update. The printed enclosure holds one spool on rollers above two load cells, with the electronics in a tray above. Power enters through a barrel jack on the side, and the printer pulls filament out while the spool is weighed.</p>
-  <div class="bento">
-    <figure class="b-front"><img src="assets/box-front.jpg" alt="Front of the DrySpool box with a spool on rollers"><figcaption>Front: the spool on white rollers above the load-cell platform.</figcaption></figure>
-    <figure class="b-side"><img src="assets/box-side.jpg" alt="Side of the box with the DC barrel jack"><figcaption>Side: 5 V barrel jack on a printed mount, and the outlet slot.</figcaption></figure>
-    <figure class="b-top"><img src="assets/box-top.jpg" alt="Electronics tray seen from above"><figcaption>From above: nRF7002 DK and breadboard over the roller bay.</figcaption></figure>
-    <figure class="b-wire"><img src="assets/box-wiring.jpg" alt="Wiring close-up"><figcaption>Wiring: I²C sensors, NAU7802 and the NFC reader.</figcaption></figure>
-  </div>
-  <div class="three gapt">
-    <figure><img src="assets/cad-assembly-overview.jpg" alt="CAD full assembly"><figcaption>CAD: full assembly.</figcaption></figure>
-    <figure><img src="assets/cad-roller-weighing-support.jpg" alt="CAD roller weighing support"><figcaption>CAD: rollers on the load-cell support.</figcaption></figure>
-    <figure><img src="assets/cad-filament-outlet.jpg" alt="CAD filament outlet"><figcaption>CAD: filament outlet.</figcaption></figure>
-  </div>
-  <h3>The dashboard</h3>
-  <div class="two">
-    <figure><img src="assets/app-monitor.jpg" alt="Dashboard monitor view"><figcaption>Monitor: humidity, temperature, grams left and estimated print time.</figcaption></figure>
-    <figure><img src="assets/app-controls.jpg" alt="Dashboard filament and fan controls"><figcaption>Filament record, fan mode and firmware update.</figcaption></figure>
-  </div>
-</section>
-
-<!-- 3.13 -->
-<section class="ms" id="s3-13">
-  <p class="num">3.13</p>
-  <h2>Final report</h2>
-
-  <h3 id="video">Demo video</h3>
-  <div class="video">
-    <iframe src="https://drive.google.com/file/d/1d9Hle0mNCJHMih4YR97gTxsU6YuqLrdL/preview" title="DrySpool final demonstration" loading="lazy" allow="fullscreen" allowfullscreen></iframe>
-  </div>
-  <p><a href="https://drive.google.com/file/d/1d9Hle0mNCJHMih4YR97gTxsU6YuqLrdL/view?usp=sharing" target="_blank" rel="noopener noreferrer">Watch on Google Drive &#8599;</a></p>
-
-  <h3>What went well</h3>
-  <ul class="dots">
-    <li><b>One integrated box.</b> A single firmware image weighs with two load cells, reads humidity, runs the fan loop, identifies spools by NFC and reports to a live dashboard.</li>
-    <li><b>Updates that cannot brick a box.</b> Signed images with a health-checked trial roll back if the new firmware is not healthy.</li>
-    <li><b>Remote visibility.</b> Memfault cohorts, decoded coredumps, reboot reasons and custom metrics let us debug without the board on the desk.</li>
-    <li><b>Spool records that travel.</b> Per-tag baselines survive reboots and follow a spool to another box.</li>
-    <li><b>Why it worked:</b> separate modules for sensors, fan, cloud, OTA and NFC; requirements with numbers; and hardware checks with UART, a logic analyzer and a PPK2, backed by tests on every commit.</li>
-  </ul>
-
-  <h3>What didn't go well</h3>
-  <ul class="dots">
-    <li><b>One integrated box, not two.</b> Two integrated boxes running together were not recorded.</li>
-    <li><b>Weighing not fully characterised.</b> Spot checks were within a few grams, but full-range accuracy, off-centre loading and repeatability are open, and the ADC occasionally returned I/O errors in long captures.</li>
-    <li><b>No heater.</b> A 5 V / 4 A supply cannot power real heated drying.</li>
-    <li><b>Inconclusive power result.</b> The BME280 change saved only 0.44 % after start-up.</li>
-    <li><b>Late merges and late parts.</b> Long-lived branches made integration hard near deadlines, and some parts were reordered.</li>
-  </ul>
-
-  <h3>What we would do differently</h3>
-  <ul class="dots">
-    <li>Decide the power budget and heater in week one, and order every part with spares at once.</li>
-    <li>Merge into main continuously through short branches and pull-request reviews.</li>
-    <li>Build the second box alongside the first so multi-device tests start early.</li>
-    <li>Measure the assembled box's peak current and run a full weighing accuracy test early.</li>
-    <li>Talk to more buyers, including print farms, before fixing price and the subscription.</li>
-  </ul>
-
-  <h3>Would we change the design?</h3>
-  <p><b>Wireless:</b> we would keep Wi-Fi. A box sits beside a printer and must report with no phone nearby, and makerspaces already have Wi-Fi. A battery version would need a lower-power option such as BLE to a shared gateway.</p>
-  <p><b>Sensors and actuators:</b> the two-channel NAU7802 worked well; a stiffer platform or single-point load cell would reduce drift. We would add a heater on a 12–24 V supply and fan-speed feedback, since today we confirm the electrical command, not the rotation.</p>
-  <p><b>Market:</b> makerspaces wanted exactly what Tex asked for. Pitch feedback pushed us to add small businesses, print farms and multi-printer makers, and to plan multi-spool boxes and an accessory channel.</p>
-
-  <h3>Source code</h3>
-  <table class="t">
-    <tbody>
-      <tr><td><a href="https://github.com/ese5180/f26-t06-dry-spool/tree/main/firmware">firmware/</a></td><td>Zephyr application for the nRF7002 DK, with offline and connected build profiles.</td></tr>
-      <tr><td><a href="https://github.com/ese5180/f26-t06-dry-spool/tree/main/mobile">mobile/</a></td><td>Account backend, device ownership and the web dashboard.</td></tr>
-      <tr><td><a href="https://github.com/ese5180/f26-t06-dry-spool/tree/main/docs">docs/</a></td><td>Team setup, MVP demo guide, enclosure, NFC format and course evidence.</td></tr>
-    </tbody>
-  </table>
-  <p><b>Third-party software:</b> Nordic nRF Connect SDK and Zephyr, MCUboot, Trusted Firmware-M and the Memfault SDK. The NFC reader uses ST RFAL through the pinned <a href="https://github.com/CrabLabsLLC/ST25Rx00">ST25Rx00</a> source, the SDK's zcbor, and OpenPrintTag field definitions adapted for NTAG215. The dashboard uses Next.js, React and Supabase; PGlite is used in tests.</p>
-
-  <h3 id="ai">AI disclosure</h3>
-  <p>For the closed-loop task we gave an AI coding agent a measurable goal and accepted its change only after UART, logic-analyzer and PPK2 checks. AI assistants also helped write and refactor firmware, tests and dashboard code, and helped draft the README, slides, translations and this website. A team member reviewed every change and tested it on hardware or with unit tests. Signing keys and credentials never entered the repository.</p>
-</section>
-
-</main>
-</div>
-
-<footer>
-  <div class="wrap">DrySpool, ESE 5180 IoT Venture Team 06, University of Pennsylvania, Fall 2026. <a href="https://github.com/ese5180/f26-t06-dry-spool">Repository</a></div>
-</footer>
-
-<script>
-  // highlight the milestone in view
-  const links=[...document.querySelectorAll('.toc a')];
-  const obs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id));}})},{rootMargin:'-40% 0px -55% 0px'});
-  document.querySelectorAll('.ms').forEach(s=>obs.observe(s));
-</script>
-</body>
+                <h3>Future development</h3>
+                <p>
+                  Next steps: a <b>campus pilot</b>, <b>heated drying</b>,
+                  <b>multi-spool boxes</b> and <b>automatic spool switching</b>.
+                  Today's box holds one spool at a time and has no heater.
+                </p>
+              </div>
+            </details>
+            <details class="entry" id="s3-10">
+              <summary>Stakeholder meeting</summary>
+              <div class="entry-body">
+                <blockquote>
+                  “Show grams remaining and flag high humidity.”<cite
+                    >Tex Kang, Penn makerspace</cite
+                  >
+                </blockquote>
+                <p>
+                  We prioritised remaining mass and humidity on the dashboard
+                  and used humidity thresholds for local fan control. This
+                  feedback motivates the proposed alert service; it does not yet
+                  establish willingness to pay.
+                </p>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="archive-group">
+          <h3>Retrospective & credits</h3>
+          <div>
+            <details class="entry" id="review-1">
+              <summary>What went well</summary>
+              <div class="entry-body">
+                <ul class="dots">
+                  <li>
+                    <b>One integrated box.</b> A single firmware image weighs
+                    with two load cells, reads humidity, runs the fan loop,
+                    identifies spools by NFC and reports to a live dashboard.
+                  </li>
+                  <li>
+                    <b>Updates that cannot brick a box.</b> Signed images with a
+                    health-checked trial roll back if the new firmware is not
+                    healthy.
+                  </li>
+                  <li>
+                    <b>Remote visibility.</b> Memfault cohorts, decoded
+                    coredumps, reboot reasons and custom metrics let us debug
+                    without the board on the desk.
+                  </li>
+                  <li>
+                    <b>Spool records that travel.</b> Per-tag baselines survive
+                    reboots and follow a spool to another box.
+                  </li>
+                  <li>
+                    <b>Why it worked:</b> separate modules for sensors, fan,
+                    cloud, OTA and NFC; requirements with numbers; and hardware
+                    checks with UART, a logic analyzer and a PPK2, backed by
+                    tests on every commit.
+                  </li>
+                </ul>
+              </div>
+            </details>
+            <details class="entry" id="review-2">
+              <summary>What didn't go well</summary>
+              <div class="entry-body">
+                <ul class="dots">
+                  <li>
+                    <b>One integrated box, not two.</b> Two integrated boxes
+                    running together were not recorded.
+                  </li>
+                  <li>
+                    <b>Weighing not fully characterised.</b> Spot checks were
+                    within a few grams, but full-range accuracy, off-centre
+                    loading and repeatability are open, and the ADC occasionally
+                    returned I/O errors in long captures.
+                  </li>
+                  <li>
+                    <b>No heater.</b> A 5 V / 4 A supply cannot power real
+                    heated drying.
+                  </li>
+                  <li>
+                    <b>Inconclusive power result.</b> The BME280 change saved
+                    only 0.44 % after start-up.
+                  </li>
+                  <li>
+                    <b>Late merges and late parts.</b> Long-lived branches made
+                    integration hard near deadlines, and some parts were
+                    reordered.
+                  </li>
+                </ul>
+              </div>
+            </details>
+            <details class="entry" id="review-3">
+              <summary>What we would do differently</summary>
+              <div class="entry-body">
+                <ul class="dots">
+                  <li>
+                    Decide the power budget and heater in week one, and order
+                    every part with spares at once.
+                  </li>
+                  <li>
+                    Merge into main continuously through short branches and
+                    pull-request reviews.
+                  </li>
+                  <li>
+                    Build the second box alongside the first so multi-device
+                    tests start early.
+                  </li>
+                  <li>
+                    Measure the assembled box's peak current and run a full
+                    weighing accuracy test early.
+                  </li>
+                  <li>
+                    Talk to more buyers, including print farms, before fixing
+                    price and the subscription.
+                  </li>
+                </ul>
+              </div>
+            </details>
+            <details class="entry" id="review-4">
+              <summary>Would we change the design?</summary>
+              <div class="entry-body">
+                <p>
+                  <b>Wireless:</b> we would keep Wi-Fi. A box sits beside a
+                  printer and must report with no phone nearby, and makerspaces
+                  already have Wi-Fi. A battery version would need a lower-power
+                  option such as BLE to a shared gateway.
+                </p>
+                <p>
+                  <b>Sensors and actuators:</b> the two-channel NAU7802 worked
+                  well; a stiffer platform or single-point load cell would
+                  reduce drift. We would add a heater on a 12–24 V supply and
+                  fan-speed feedback, since today we confirm the electrical
+                  command, not the rotation.
+                </p>
+                <p>
+                  <b>Market:</b> makerspaces wanted exactly what Tex asked for.
+                  Pitch feedback pushed us to add small businesses, print farms
+                  and multi-printer makers, and to plan multi-spool boxes and an
+                  accessory channel.
+                </p>
+              </div>
+            </details>
+            <details class="entry" id="review-5">
+              <summary>Source code</summary>
+              <div class="entry-body">
+                <table class="t">
+                  <tbody>
+                    <tr>
+                      <td>
+                        <a
+                          href="https://github.com/ese5180/f26-t06-dry-spool/tree/main/firmware"
+                          >firmware/</a
+                        >
+                      </td>
+                      <td>
+                        Zephyr application for the nRF7002 DK, with offline and
+                        connected build profiles.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <a
+                          href="https://github.com/ese5180/f26-t06-dry-spool/tree/main/mobile"
+                          >mobile/</a
+                        >
+                      </td>
+                      <td>
+                        Account backend, device ownership and the web dashboard.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <a
+                          href="https://github.com/ese5180/f26-t06-dry-spool/tree/main/docs"
+                          >docs/</a
+                        >
+                      </td>
+                      <td>
+                        Team setup, MVP demo guide, enclosure, NFC format and
+                        course evidence.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p>
+                  <b>Third-party software:</b> Nordic nRF Connect SDK and
+                  Zephyr, MCUboot, Trusted Firmware-M and the Memfault SDK. The
+                  NFC reader uses ST RFAL through the pinned
+                  <a href="https://github.com/CrabLabsLLC/ST25Rx00">ST25Rx00</a>
+                  source, the SDK's zcbor, and OpenPrintTag field definitions
+                  adapted for NTAG215. The dashboard uses Next.js, React and
+                  Supabase; PGlite is used in tests.
+                </p>
+              </div>
+            </details>
+            <details class="entry" id="ai">
+              <summary>AI disclosure</summary>
+              <div class="entry-body">
+                <p>
+                  For the closed-loop task we gave an AI coding agent a
+                  measurable goal and accepted its change only after UART,
+                  logic-analyzer and PPK2 checks. AI assistants also helped
+                  write and refactor firmware, tests and dashboard code, and
+                  helped draft the README, slides, translations and this
+                  website. A team member reviewed every change and tested it on
+                  hardware or with unit tests. Signing keys and credentials
+                  never entered the repository.
+                </p>
+                <p>
+                  The interactive studio uses AI-generated spool illustrations
+                  and simulated readings. Product and bench photos show the team
+                    prototype. AI retouched the four Overview photos and their backgrounds. The enclosure photos also visualize the lid latches and desiccant drawer using the enclosure design. The Box climate image illustrates readings from the original bench photo.
+                </p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span>DrySpool · University of Pennsylvania</span
+      ><a href="#overview">Back to top ↑</a>
+    </footer>
+  </body>
 </html>
