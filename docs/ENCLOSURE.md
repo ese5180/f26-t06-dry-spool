@@ -3,7 +3,7 @@
 Status: **concept stage (Concept 03)**. CAD is done in SOLIDWORKS 2026; no part has been released for printing yet.
 
 - CAD repository: [zhang89-spec/dryspool-casework](https://github.com/zhang89-spec/dryspool-casework) (private, team access)
-- Roles: **Zicong Zhang** – CAD and design; **Deepa** – test prints, fit checks, sealing/humidity tests and assembly
+- **Enclosure CAD and design** by Zicong Zhang.
 
 ![DrySpool Concept 03 concept render: internal cutaway (left), front desiccant drawer (top right), side cover with electronics tray (bottom right)](../image/enclosure/concept-03-render.jpg)
 
