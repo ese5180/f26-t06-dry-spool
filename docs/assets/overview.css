@@ -1,32 +1,37 @@
-#overview {
+.hero-track { scroll-margin-top: 64px; }
+.hero-track > .hero {
   min-height: min(700px, 80svh);
   padding-block: clamp(40px, 7vw, 110px);
   grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
 }
-#overview h1 {
+.hero-track > .hero h1 {
   font-size: clamp(60px, 7.5vw, 116px);
   line-height: 0.94;
   letter-spacing: -0.08em;
   max-width: 9ch;
 }
-#overview .stage {
+.hero-track > .hero .stage {
+  display: grid;
   isolation: isolate;
   background: #292f28;
   border: 0;
   border-radius: 18px;
 }
-#overview .product-view {
+.hero-track > .hero .product-view {
+  grid-area: 1 / 1;
   display: block;
   position: relative;
 }
-#overview .product-view[hidden] {
-  display: none;
+.hero-track > .hero .product-view[aria-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
-#overview .product-view img {
+.hero-track > .hero .product-view img {
   height: clamp(350px, 34vw, 575px);
   object-position: 50% 48%;
 }
-#overview .product-view figcaption {
+.hero-track > .hero .product-view figcaption {
   position: absolute;
   inset: auto 0 0;
   min-height: 0;
@@ -34,7 +39,7 @@
   color: white;
   background: linear-gradient(transparent, #10150fd9);
 }
-#overview .product-view strong {
+.hero-track > .hero .product-view strong {
   font-size: 16px;
   letter-spacing: -0.015em;
 }
@@ -125,13 +130,12 @@
   padding: 70px 22px 24px;
   background: linear-gradient(transparent, #131713ef);
   color: #f9faf3;
-  display: flex;
-  align-items: baseline;
-  gap: 6px 22px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.35fr;
+  gap: 8px;
 }
 .weight-photo figcaption small {
-  width: 100%;
+  grid-column: 1 / -1;
   font-size: 13px;
 }
 .weight-photo figcaption span {
@@ -139,7 +143,8 @@
 }
 .weight-photo figcaption b {
   display: block;
-  font-size: clamp(24px, 3vw, 46px);
+  font-size: clamp(18px, 2.05vw, 36px);
+  white-space: nowrap;
   letter-spacing: -0.055em;
   font-weight: 620;
 }
@@ -153,8 +158,76 @@
 .tag-story .story-copy > p:not(.topic) {
   color: #c8d1c6;
 }
-.tag-story figure img {
-  object-position: 50% 45%;
+.tag-story {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(24px, 4vw, 72px);
+}
+.tag-comparison {
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: clamp(20px, 3vw, 48px) clamp(12px, 2vw, 34px);
+  min-height: clamp(265px, 28vw, 420px);
+  text-align: center;
+  background: radial-gradient(ellipse at center, #35433a, #14201b);
+  border: 1px solid #536055;
+}
+.tag-comparison::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("box-front.jpg") center 55% / cover;
+  opacity: 0.1;
+}
+.tag-profile, .tag-center { min-width: 0; }
+.tag-profile small, .tag-center small {
+  display: block;
+  font: 600 11px/1.5 Consolas, monospace;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #dce3d7;
+}
+.tag-profile strong {
+  display: block;
+  margin: 9px 0 6px;
+  font-size: clamp(25px, 3.4vw, 56px);
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+.tag-profile p, .sample-color { font-size: clamp(12px, 1.1vw, 16px); }
+.tag-profile p { margin-top: 14px; color: #c9d1c7; }
+.tag-profile p b { display: block; color: #f6f5eb; }
+.sample-color::before {
+  content: "";
+  display: inline-block;
+  width: .7em;
+  height: .7em;
+  margin-right: .4em;
+  background: #e7dfc9;
+  border: 1px solid #ffffff66;
+  border-radius: 50%;
+}
+.next .sample-color::before { background: #476bdb; }
+.tag-center { display: grid; justify-items: center; gap: 12px; }
+.tag-inlay {
+  width: clamp(62px, 7.6vw, 128px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, #e8e5d6 0 34%, transparent 35%),
+    repeating-radial-gradient(circle, #bd986b 0 1px, #efead8 2px 4px);
+  border: 5px solid #ede9da;
+  box-shadow: 0 9px 25px #10191088;
+  color: #514d41;
+  font: 650 clamp(12px, 1.15vw, 19px)/1 Consolas, monospace;
+}
+#studio-climate { scroll-margin-top: 76px; }
+@media (min-width: 741px) and (max-width: 1020px) {
+  .tag-story { grid-template-columns: 1fr 1.16fr; }
+  .weight-photo figcaption { padding-inline: 14px; }
 }
 .story-action {
   display: inline-block;
@@ -218,12 +291,21 @@
   .story.in-view figure img {
     animation: story-focus 1s ease-out both;
   }
-  .story.in-view figcaption span {
-    animation: story-rise 0.6s 0.18s both;
+  .story-motion .hero-track > .hero .product-view {
+    transition: opacity .55s ease, visibility .55s;
   }
-  .story.in-view figcaption span:last-child {
-    animation-delay: 0.32s;
+  .story-motion .hero-track > .hero .product-view img {
+    transform-origin: 35% 68%;
+    transform: scale(var(--photo-zoom, 1));
   }
+  .story-motion .hero-track > .hero figcaption { opacity: var(--caption-alpha, 1); }
+  .sequence-ready:not(.show-readings) span { opacity: 0; }
+  .show-readings span { animation: story-rise .58s both; }
+  .show-readings span:nth-of-type(2) { animation-delay: .45s; }
+  .show-readings span:nth-of-type(3) { animation-delay: .9s; }
+  .story-motion .tag-profile { opacity: var(--appear, 1); }
+  .story-motion .previous { --appear: var(--previous, 1); transform: translateX(calc((1 - var(--appear)) * -16px)); }
+  .story-motion .next { --appear: var(--next, 1); transform: translateX(calc((1 - var(--appear)) * 16px)); }
   @keyframes story-rise {
     from {
       opacity: 0;
@@ -243,20 +325,24 @@
     }
   }
 }
+@media (prefers-reduced-motion: no-preference) and (min-width: 741px) and (min-height: 650px) {
+  .story-motion .hero-track::after { content: ""; display: block; height: 38svh; }
+  .story-motion .hero-track > .hero { position: sticky; top: 64px; }
+}
 @media (max-width: 740px) {
-  #overview {
+  .hero-track > .hero {
     grid-template-columns: 1fr;
     min-height: 0;
     padding-block: 36px 24px;
   }
-  #overview h1 {
+  .hero-track > .hero h1 {
     max-width: none;
     font-size: clamp(54px, 10vw, 75px);
   }
-  #overview .product-view img {
+  .hero-track > .hero .product-view img {
     height: clamp(240px, 58vw, 360px);
   }
-  #overview .product-view figcaption {
+  .hero-track > .hero .product-view figcaption {
     padding: 40px 15px 12px;
   }
   .story-links {
@@ -285,6 +371,8 @@
   .story figure img {
     height: clamp(250px, 65vw, 400px);
   }
+  .weight-photo figcaption { padding: 45px 12px 14px; }
+  .tag-profile small, .tag-center small { font-size: 10px; }
   .story-action {
     margin-top: 16px;
   }

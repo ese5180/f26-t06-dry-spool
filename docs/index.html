@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>DrySpool — Connected filament storage</title>
     <link rel="stylesheet" href="assets/product.css?v=tag-reuse" />
-    <link rel="stylesheet" href="assets/overview.css" />
-    <script defer src="assets/product.js?v=scroll-overview"></script>
+    <link rel="stylesheet" href="assets/overview.css?v=photo-motion" />
+    <script defer src="assets/product.js?v=photo-motion"></script>
   </head>
   <body>
     <header>
@@ -18,50 +18,52 @@
       </nav>
     </header>
     <main>
-      <section class="hero" id="overview">
-        <div class="intro">
-          <div class="kicker">Connected filament storage</div>
-          <h1>DrySpool Box</h1>
-          <p class="lead">
-            A connected home for your filament. See what’s on the spool,
-            how much is left, and how it’s being stored.
-          </p>
-          <div class="actions">
-            <a class="solid" href="demo/">Open demo dashboard ↗</a>
-            <a class="txt" href="#film">See the prototype ↓</a>
+      <div class="hero-track" id="overview">
+        <section class="hero">
+          <div class="intro">
+            <div class="kicker">Connected filament storage</div>
+            <h1>DrySpool Box</h1>
+            <p class="lead">
+              A connected home for your filament. See what’s on the spool,
+              how much is left, and how it’s being stored.
+            </p>
+            <div class="actions">
+              <a class="solid" href="demo/">Open demo dashboard ↗</a>
+              <a class="txt" href="#film">See the prototype ↓</a>
+            </div>
           </div>
-        </div>
-        <div class="stage">
-          <figure class="product-view" id="view-spool">
-            <img src="assets/prototype-spool.jpg" width="1600" height="1040" alt="White filament on a cardboard spool resting on the rollers inside the prototype" />
-            <figcaption>
-              <strong>See how much filament is left.</strong>
-            </figcaption>
-          </figure>
-          <figure class="product-view" id="view-side" hidden>
-            <img src="assets/box-side.jpg" width="1040" height="1260" alt="The spool and its supporting rollers seen through the side of the prototype" />
-            <figcaption>
-              <strong>Weigh the spool while it feeds the printer.</strong>
-            </figcaption>
-          </figure>
-          <figure class="product-view" id="view-tag" hidden>
-            <img src="assets/box-front.jpg" width="1100" height="1060" alt="Front view of a cardboard spool loaded in the DrySpool prototype" />
-            <figcaption>
-              <strong>Load a tagged spool to identify its material.</strong>
-            </figcaption>
-          </figure>
-          <div class="views" role="group" aria-label="Product views">
-            <button aria-controls="view-spool" aria-pressed="true">Spool</button>
-            <button aria-controls="view-side" aria-pressed="false">Side</button>
-            <button aria-controls="view-tag" aria-pressed="false">NFC tag</button>
+          <div class="stage">
+            <figure class="product-view" id="view-spool">
+              <img src="assets/prototype-spool.jpg" width="1600" height="1040" alt="White filament on a cardboard spool resting on the rollers inside the prototype" />
+              <figcaption>
+                <strong>See how much filament is left.</strong>
+              </figcaption>
+            </figure>
+            <figure class="product-view" id="view-side" aria-hidden="true">
+              <img src="assets/box-side.jpg" width="1040" height="1260" alt="The spool and its supporting rollers seen through the side of the prototype" />
+              <figcaption>
+                <strong>Weigh the spool while it feeds the printer.</strong>
+              </figcaption>
+            </figure>
+            <figure class="product-view" id="view-tag" aria-hidden="true">
+              <img src="assets/box-front.jpg" width="1100" height="1060" alt="Front view of a cardboard spool loaded in the DrySpool prototype" />
+              <figcaption>
+                <strong>Load a tagged spool to identify its material.</strong>
+              </figcaption>
+            </figure>
+            <div class="views" role="group" aria-label="Product views">
+              <button aria-controls="view-spool" aria-pressed="true">Spool</button>
+              <button aria-controls="view-side" aria-pressed="false">Side</button>
+              <button aria-controls="view-tag" aria-pressed="false">NFC tag</button>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
       <nav class="story-links" aria-label="Explore features">
         <a href="#remaining"><img src="assets/box-side.jpg" alt="" />Filament weight <span>↓</span></a>
         <a href="#rewritable"><img src="assets/box-front.jpg" alt="" />Reusable NFC <span>↓</span></a>
         <a href="#conditions"><img src="assets/app-monitor.jpg" alt="" />Box climate <span>↓</span></a>
-        <a href="#auto-fan"><img src="assets/app-controls.jpg" alt="" />Automatic fan <span>↓</span></a>
+        <a href="#studio-climate"><img src="assets/app-controls.jpg" alt="" />Automatic fan <span>↓</span></a>
       </nav>
       <section class="story weight-story" id="remaining" data-reveal>
         <div class="story-copy">
@@ -71,17 +73,33 @@
         </div>
         <figure class="weight-photo">
           <img loading="lazy" src="assets/box-side.jpg" width="1040" height="1260" alt="Side of the prototype showing the spool above the weighing platform" />
-          <figcaption><small>Example at 15 g/h</small><span><b>250 g</b> remaining</span><span><b>16 h 40 min</b> of printing</span></figcaption>
+          <figcaption><small>Print time estimate · Example</small>
+            <span><b>250 g</b>Filament left</span>
+            <span><b>15 g/h</b>Assumed usage</span>
+            <span><b>16 h 40 min</b>Print time</span>
+          </figcaption>
         </figure>
       </section>
       <section class="story tag-story" id="rewritable" data-reveal>
-        <figure><img loading="lazy" src="assets/box-front.jpg" width="1100" height="1060" alt="The face of the removable cardboard spool in the DrySpool frame" /></figure>
         <div class="story-copy">
           <p class="topic">Rewritable NFC</p>
           <h2>New spool.<br>Same tag.</h2>
           <p>The box reads the spool’s material and color when you load it. Moving the tag to a new spool? Give it a new material, color and starting weight right from the dashboard.</p>
           <a class="story-action" href="demo/#edit">Try rewriting a demo tag ↗</a>
         </div>
+        <figure class="tag-comparison" aria-label="One rewritable tag, two example spool profiles">
+          <div class="tag-profile previous">
+            <small>Previous spool</small><strong>PLA</strong>
+            <span class="sample-color">Natural white</span>
+            <p><b>300 g</b> starting weight</p>
+          </div>
+          <div class="tag-center"><div class="tag-inlay" aria-hidden="true"><b>NFC</b></div><small>NTAG215</small></div>
+          <div class="tag-profile next">
+            <small>Next spool</small><strong>PETG</strong>
+            <span class="sample-color">Cobalt blue</span>
+            <p><b>1,000 g</b> starting weight</p>
+          </div>
+        </figure>
       </section>
       <section class="story climate-story" id="conditions" data-reveal>
         <div class="story-copy">
@@ -102,7 +120,7 @@
           <h2>Airflow when the spool needs it.</h2>
           <p>Auto uses the material’s humidity thresholds. The fan circulates air past the desiccant when humidity rises and stops when it falls to the lower threshold.</p>
           <p class="test-note">In three prototype tests, the dashboard showed device confirmation 1.02–1.44 seconds after a fan-mode change.</p>
-          <a class="story-action" href="#studio">Change humidity in the studio ↓</a>
+          <a class="story-action" href="#studio-climate">Try it in Spool Studio ↓</a>
         </div>
       </section>
       <section id="film" class="section">
@@ -201,7 +219,7 @@
               <p id="hint">Drop spool here</p>
               <button id="unload" class="unload" disabled>Remove spool</button>
             </div>
-            <fieldset class="environment">
+            <fieldset class="environment" id="studio-climate" tabindex="-1">
               <legend>Simulate the environment</legend>
               <div class="environment-body">
                 <div class="sliders">

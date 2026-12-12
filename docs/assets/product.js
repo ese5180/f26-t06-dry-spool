@@ -9,7 +9,58 @@ if ("IntersectionObserver" in window) {
     }
   }, { threshold: 0.14 });
   document.querySelectorAll("[data-reveal]").forEach((panel) => reveal.observe(panel));
+  const readings = new IntersectionObserver((entries, observer) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("show-readings");
+        observer.unobserve(entry.target);
+      }
+    }
+  }, { threshold: 0.64 });
+  const example = document.querySelector(".weight-photo figcaption");
+  example.classList.add("sequence-ready");
+  readings.observe(example);
 }
+const heroTrack = document.querySelector(".hero-track");
+const hero = heroTrack.querySelector(".hero");
+const siteHeader = document.querySelector("header");
+const tagComparison = document.querySelector(".tag-comparison");
+const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+const limit = (value) => Math.min(1, Math.max(0, value));
+let motionFrame = 0;
+
+function updateOverviewMotion() {
+  motionFrame = 0;
+  const bounds = heroTrack.getBoundingClientRect();
+  const travel = bounds.height - hero.offsetHeight;
+  const top = siteHeader.offsetHeight;
+  const zoom = limit((top - bounds.top) / (travel > 1 ? travel : hero.offsetHeight * 0.65));
+  const comparison = tagComparison.getBoundingClientRect();
+  const progress = limit((innerHeight - comparison.top) / (Math.min(comparison.height, innerHeight) * 0.76));
+  hero.style.setProperty("--photo-zoom", (1 + zoom * 0.38).toFixed(3));
+  hero.style.setProperty("--caption-alpha", (1 - zoom).toFixed(3));
+  tagComparison.style.setProperty("--previous", limit(progress / 0.46).toFixed(3));
+  tagComparison.style.setProperty("--next", limit((progress - 0.46) / 0.54).toFixed(3));
+}
+function scheduleMotion() {
+  if (!motionFrame) motionFrame = requestAnimationFrame(updateOverviewMotion);
+}
+function configureMotion() {
+  const enabled = !motionPreference.matches;
+  document.documentElement.classList.toggle("story-motion", enabled);
+  if (enabled) {
+    addEventListener("scroll", scheduleMotion, { passive: true });
+    addEventListener("resize", scheduleMotion);
+    scheduleMotion();
+  } else {
+    removeEventListener("scroll", scheduleMotion);
+    removeEventListener("resize", scheduleMotion);
+    cancelAnimationFrame(motionFrame);
+    motionFrame = 0;
+  }
+}
+configureMotion();
+motionPreference.addEventListener("change", configureMotion);
 const samples = {
   pla: {
     label: "PLA · Natural white",
@@ -30,7 +81,7 @@ for (const button of viewButtons) {
     for (const item of viewButtons) {
       const active = item === button;
       item.setAttribute("aria-pressed", String(active));
-      get(item.getAttribute("aria-controls")).hidden = !active;
+      get(item.getAttribute("aria-controls")).setAttribute("aria-hidden", String(!active));
     }
   });
 }
