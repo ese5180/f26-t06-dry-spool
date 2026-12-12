@@ -1,4 +1,15 @@
 const get = (id) => document.getElementById(id);
+if ("IntersectionObserver" in window) {
+  const reveal = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("in-view");
+        reveal.unobserve(entry.target);
+      }
+    }
+  }, { threshold: 0.14 });
+  document.querySelectorAll("[data-reveal]").forEach((panel) => reveal.observe(panel));
+}
 const samples = {
   pla: {
     label: "PLA · Natural white",

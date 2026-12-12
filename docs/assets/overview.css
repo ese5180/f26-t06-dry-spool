@@ -1,0 +1,297 @@
+#overview {
+  min-height: min(700px, 80svh);
+  padding-block: clamp(40px, 7vw, 110px);
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+}
+#overview h1 {
+  font-size: clamp(60px, 7.5vw, 116px);
+  line-height: 0.94;
+  letter-spacing: -0.08em;
+  max-width: 9ch;
+}
+#overview .stage {
+  isolation: isolate;
+  background: #292f28;
+  border: 0;
+  border-radius: 18px;
+}
+#overview .product-view {
+  display: block;
+  position: relative;
+}
+#overview .product-view[hidden] {
+  display: none;
+}
+#overview .product-view img {
+  height: clamp(350px, 34vw, 575px);
+  object-position: 50% 48%;
+}
+#overview .product-view figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  min-height: 0;
+  padding: 55px 24px 19px;
+  color: white;
+  background: linear-gradient(transparent, #10150fd9);
+}
+#overview .product-view strong {
+  font-size: 16px;
+  letter-spacing: -0.015em;
+}
+.story-links {
+  margin: 0 5.5%;
+  display: grid;
+  gap: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+  font-size: clamp(14px, 1.15vw, 19px);
+}
+.story-links img {
+  width: clamp(34px, 3.3vw, 54px);
+  aspect-ratio: 1;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.story-links span {
+  margin-inline-start: auto;
+}
+.story-links a {
+  padding: 20px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-inline-end: 1px solid var(--line);
+  font-weight: 600;
+  gap: 8px;
+}
+.story-links a:last-child {
+  border: 0;
+}
+.story-links span {
+  color: #697466;
+}
+.story-links a:hover {
+  background: #e9ebe2;
+}
+.story {
+  max-width: 1720px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(30px, 7vw, 116px);
+  padding: clamp(60px, 8vw, 128px) 5.5%;
+  scroll-margin-top: 60px;
+}
+.story h2 {
+  font-size: clamp(44px, 6.15vw, 104px);
+  letter-spacing: -0.07em;
+  line-height: 0.99;
+  text-wrap: balance;
+  font-weight: 650;
+  margin: 14px 0 22px;
+}
+.story .topic {
+  color: #4b5c50;
+  font:
+    650 13px/1.4 "Segoe UI",
+    sans-serif;
+  letter-spacing: 0.045em;
+}
+.story-copy > p:not(.topic) {
+  font-size: clamp(16px, 1.45vw, 23px);
+  line-height: 1.5;
+  max-width: 40ch;
+  color: #4c554c;
+}
+.story figure {
+  position: relative;
+  margin: 0;
+  border-radius: 18px;
+  overflow: hidden;
+}
+.story figure img {
+  display: block;
+  width: 100%;
+  height: clamp(320px, 35vw, 560px);
+  object-fit: cover;
+}
+.weight-photo img {
+  object-position: 50% 50%;
+}
+.weight-photo figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 70px 22px 24px;
+  background: linear-gradient(transparent, #131713ef);
+  color: #f9faf3;
+  display: flex;
+  align-items: baseline;
+  gap: 6px 22px;
+  flex-wrap: wrap;
+}
+.weight-photo figcaption small {
+  width: 100%;
+  font-size: 13px;
+}
+.weight-photo figcaption span {
+  font-size: 14px;
+}
+.weight-photo figcaption b {
+  display: block;
+  font-size: clamp(24px, 3vw, 46px);
+  letter-spacing: -0.055em;
+  font-weight: 620;
+}
+.tag-story {
+  background: #202923;
+  color: #f4f5ec;
+}
+.tag-story .topic {
+  color: #ffae82;
+}
+.tag-story .story-copy > p:not(.topic) {
+  color: #c8d1c6;
+}
+.tag-story figure img {
+  object-position: 50% 45%;
+}
+.story-action {
+  display: inline-block;
+  margin-top: 24px;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 3px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.climate-story {
+  padding-bottom: clamp(40px, 5vw, 74px);
+}
+.climate-story figure img {
+  height: clamp(270px, 28vw, 470px);
+}
+.fan-story {
+  padding-top: clamp(30px, 4vw, 60px);
+  border-bottom: 1px solid var(--line);
+}
+.fan-example {
+  background: #e4e9de;
+  border-radius: 18px;
+  padding: clamp(24px, 4.5vw, 68px);
+  color: #24352a;
+}
+.fan-example > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  border-top: 1px solid #a9b5a6;
+  margin-top: 22px;
+  padding-top: 16px;
+}
+.fan-example span {
+  grid-column: 1/-1;
+  font-size: 14px;
+}
+.fan-example b {
+  font-size: clamp(40px, 5vw, 80px);
+  line-height: 1.15;
+  letter-spacing: -0.06em;
+}
+.fan-example small {
+  font-size: 0.3em;
+  letter-spacing: 0;
+}
+.fan-example strong {
+  font-weight: 600;
+  padding-bottom: 0.4em;
+}
+.story .story-copy .test-note {
+  font-size: 14px;
+  margin-top: 16px;
+  max-width: 46ch;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .story.in-view .story-copy,
+  .story.in-view .fan-example {
+    animation: story-rise 0.72s cubic-bezier(0.2, 0.65, 0.3, 1) both;
+  }
+  .story.in-view figure img {
+    animation: story-focus 1s ease-out both;
+  }
+  .story.in-view figcaption span {
+    animation: story-rise 0.6s 0.18s both;
+  }
+  .story.in-view figcaption span:last-child {
+    animation-delay: 0.32s;
+  }
+  @keyframes story-rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes story-focus {
+    from {
+      transform: scale(1.035);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+}
+@media (max-width: 740px) {
+  #overview {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    padding-block: 36px 24px;
+  }
+  #overview h1 {
+    max-width: none;
+    font-size: clamp(54px, 10vw, 75px);
+  }
+  #overview .product-view img {
+    height: clamp(240px, 58vw, 360px);
+  }
+  #overview .product-view figcaption {
+    padding: 40px 15px 12px;
+  }
+  .story-links {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+  .story-links a {
+    flex: none;
+    padding: 14px 12px;
+    font-size: 14px;
+    scroll-snap-align: start;
+  }
+  .story {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding-block: 48px;
+  }
+  .story-copy {
+    grid-row: 1;
+  }
+  .story h2 {
+    max-width: 14ch;
+    margin-block: 10px 15px;
+  }
+  .story figure img {
+    height: clamp(250px, 65vw, 400px);
+  }
+  .story-action {
+    margin-top: 16px;
+  }
+  .climate-story {
+    padding-bottom: 24px;
+  }
+  .fan-story {
+    padding-top: 24px;
+  }
+}
