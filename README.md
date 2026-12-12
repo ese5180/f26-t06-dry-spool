@@ -10,6 +10,12 @@
 | Zicong Zhang     | zhang89@seas.upenn.edu       |
 | Deepa Lokesha     | deepasr1@engineering.upenn.edu  |
 
+### Team contributions
+
+- **Sirui Wu** · Developed embedded firmware, integrated and calibrated dual load cells, and implemented BME280 temperature and humidity sensing, filament tracking, fan control, MQTT communication and cloud synchronization. Debugged sensors and automated tests.
+- **Zicong Zhang** · Integrated Wi-Fi and nRF Cloud, implemented secure OTA updates, NFC and OpenPrintTag support, and developed the full-stack dashboard and interactive website. Designed the enclosure in SOLIDWORKS and conducted AI-assisted hardware-in-the-loop testing and power analysis.
+- **Deepa Lokesha** · Integrated Memfault fleet management, monitored heartbeat metrics and power status, and analyzed device telemetry and reboots. Managed firmware releases, prepared project documentation and developed the initial project website.
+
 **GitHub Repository URL:** https://github.com/ese5180/f26-t06-dry-spool
 
 **MVP submission branch:** [feature/nfc-ntag215](https://github.com/ese5180/f26-t06-dry-spool/tree/feature/nfc-ntag215) — our latest MVP code and README.
@@ -275,5 +281,5 @@ We have printed and assembled our physical prototype. Our photographs below show
 - **Mechanical integration:** our prototype accommodates one spool on a roller support and provides access to the electronics and wiring.
 - **Weighing system:** our firmware reads two load cells through NAU7802 A/B channels for one spool.
 - **Moisture-control design:** fan circulation with desiccant; no heater in version 1. The open-panel photographs document assembly, not enclosure sealing or measured drying performance.
-- **Roles:** Zicong Zhang (CAD and design); Deepa (test prints, fit checks, sealing tests and assembly).
+- **Enclosure CAD and design** by Zicong Zhang.
 - **Details:** [Enclosure documentation and original design](docs/ENCLOSURE.md) · CAD repository: [dryspool-casework](https://github.com/zhang89-spec/dryspool-casework) (private, team access)
