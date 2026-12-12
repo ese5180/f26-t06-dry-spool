@@ -28,7 +28,8 @@
   pointer-events: none;
 }
 .hero-track > .hero .product-view img {
-  height: clamp(350px, 34vw, 575px);
+  height: auto;
+  aspect-ratio: 4 / 3;
   object-position: 50% 48%;
 }
 .hero-track > .hero .product-view figcaption {
@@ -178,7 +179,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url("box-front.jpg") center 55% / cover;
+  background: url("prototype-tag-studio.jpg") center / cover;
   opacity: 0.1;
 }
 .tag-profile, .tag-center { min-width: 0; }
@@ -217,9 +218,8 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle, #e8e5d6 0 34%, transparent 35%),
-    repeating-radial-gradient(circle, #bd986b 0 1px, #efead8 2px 4px);
-  border: 5px solid #ede9da;
+  background: #dedbcf url("prototype-tag-studio.jpg") 66% 61% / 690% auto no-repeat;
+  border: 2px solid #ede9da;
   box-shadow: 0 9px 25px #10191088;
   color: #514d41;
   font: 650 clamp(12px, 1.15vw, 19px)/1 Consolas, monospace;
@@ -240,8 +240,8 @@
 .climate-story {
   padding-bottom: clamp(40px, 5vw, 74px);
 }
-.climate-story figure img {
-  height: clamp(270px, 28vw, 470px);
+.story.climate-story figure img {
+  height: auto;
 }
 .fan-story {
   padding-top: clamp(30px, 4vw, 60px);
@@ -340,7 +340,7 @@
     font-size: clamp(54px, 10vw, 75px);
   }
   .hero-track > .hero .product-view img {
-    height: clamp(240px, 58vw, 360px);
+    height: auto;
   }
   .hero-track > .hero .product-view figcaption {
     padding: 40px 15px 12px;

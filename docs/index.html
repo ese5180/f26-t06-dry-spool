@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>DrySpool — Connected filament storage</title>
     <link rel="stylesheet" href="assets/product.css?v=brand-symbol" />
-    <link rel="stylesheet" href="assets/overview.css?v=active-chapter" />
+    <link rel="stylesheet" href="assets/overview.css?v=climate-photo" />
     <script defer src="assets/product.js?v=active-chapter"></script>
   </head>
   <body>
@@ -31,32 +31,32 @@
               how much is left, and how it’s being stored.
             </p>
             <div class="actions">
-              <a class="solid" href="demo/">Open demo dashboard ↗</a>
+              <a class="solid" href="https://dryspool-guest-demo.vercel.app/">Open demo dashboard ↗</a>
               <a class="txt" href="#film">See the prototype ↓</a>
             </div>
           </div>
           <div class="stage">
             <figure class="product-view" id="view-spool">
-              <img src="assets/prototype-spool.jpg" width="1600" height="1040" alt="White filament on a cardboard spool resting on the rollers inside the prototype" />
+              <img src="assets/prototype-loaded-studio.jpg?v=assembly" width="1448" height="1086" fetchpriority="high" alt="DrySpool with a cardboard spool on the rollers and white filament exiting the side port" />
               <figcaption>
-                <strong>See how much filament is left.</strong>
+                <strong>Assembly preview · Loaded spool</strong>
               </figcaption>
             </figure>
             <figure class="product-view" id="view-side" aria-hidden="true">
-              <img src="assets/box-side.jpg" width="1040" height="1260" alt="The spool and its supporting rollers seen through the side of the prototype" />
+              <img src="assets/prototype-rollers-studio.jpg?v=assembly" width="1448" height="1086" alt="The empty prototype with both white rollers visible on the weighing platform" />
               <figcaption>
-                <strong>Weigh the spool while it feeds the printer.</strong>
+                <strong>Assembly preview · Weighing rollers</strong>
               </figcaption>
             </figure>
             <figure class="product-view" id="view-tag" aria-hidden="true">
-              <img src="assets/box-front.jpg" width="1100" height="1060" alt="Front view of a cardboard spool loaded in the DrySpool prototype" />
+              <img src="assets/prototype-tag-studio.jpg" width="1448" height="1086" alt="White PETG spool with a round NFC sticker just below and to the right of the hub" />
               <figcaption>
                 <strong>Load a tagged spool to identify its material.</strong>
               </figcaption>
             </figure>
             <div class="views" role="group" aria-label="Product views">
               <button aria-controls="view-spool" aria-pressed="true">Spool</button>
-              <button aria-controls="view-side" aria-pressed="false">Side</button>
+              <button aria-controls="view-side" aria-pressed="false">Rollers</button>
               <button aria-controls="view-tag" aria-pressed="false">NFC tag</button>
             </div>
           </div>
@@ -69,7 +69,7 @@
           <p>DrySpool weighs the loaded spool. Add its empty weight to see the grams of filament left, then choose a usage rate to estimate your remaining print time.</p>
         </div>
         <figure class="weight-photo">
-          <img loading="lazy" src="assets/box-side.jpg" width="1040" height="1260" alt="Side of the prototype showing the spool above the weighing platform" />
+          <img loading="lazy" src="assets/prototype-rollers-studio.jpg?v=assembly" width="1448" height="1086" alt="Two white rollers support the spool on the weighing platform" />
           <figcaption><small>Print time estimate · Example</small>
             <span><b>250 g</b>Filament left</span>
             <span><b>15 g/h</b>Assumed usage</span>
@@ -82,7 +82,7 @@
           <p class="topic">Rewritable NFC</p>
           <h2>New spool.<br>Same tag.</h2>
           <p>The box reads the spool’s material and color when you load it. Moving the tag to a new spool? Give it a new material, color and starting weight right from the dashboard.</p>
-          <a class="story-action" href="demo/#edit">Try rewriting a demo tag ↗</a>
+          <a class="story-action" href="https://dryspool-guest-demo.vercel.app/#:~:text=Reuse%20this%20tag">Try rewriting a demo tag ↗</a>
         </div>
         <figure class="tag-comparison" aria-label="One rewritable tag, two example spool profiles">
           <div class="tag-profile previous">
@@ -90,7 +90,7 @@
             <span class="sample-color">Natural white</span>
             <p><b>300 g</b> starting weight</p>
           </div>
-          <div class="tag-center"><div class="tag-inlay" aria-hidden="true"><b>NFC</b></div><small>NTAG215</small></div>
+          <div class="tag-center"><div class="tag-inlay" role="img" aria-label="Close-up of the round NFC sticker on the spool"></div><small>NTAG215</small></div>
           <div class="tag-profile next">
             <small>Next spool</small><strong>PETG</strong>
             <span class="sample-color">Cobalt blue</span>
@@ -104,7 +104,7 @@
           <h2>See what the filament feels.</h2>
           <p>Check temperature and relative humidity from your browser while the spool stays in the box.</p>
         </div>
-        <figure><img loading="lazy" src="assets/demo-setup.jpg" width="1400" height="787" alt="The box and 3D printer on a workbench with the monitoring dashboard open on a laptop" /></figure>
+        <figure><img loading="lazy" src="assets/box-climate-dashboard.jpg" width="1586" height="992" alt="DrySpool beside a laptop displaying 33.5% relative humidity and a box temperature of 21.5 °C" /></figure>
       </section>
       <section class="story fan-story" id="auto-fan" data-reveal>
         <div class="fan-example" aria-label="PETG automatic fan example">
@@ -1647,7 +1647,7 @@
                 <p>
                   The interactive studio uses AI-generated spool illustrations
                   and simulated readings. Product and bench photos show the team
-                  prototype.
+                    prototype. AI retouched the four Overview photos and their backgrounds. The enclosure photos also visualize the lid latches and desiccant drawer using the enclosure design. The Box climate image illustrates readings from the original bench photo.
                 </p>
               </div>
             </details>
