@@ -73,6 +73,10 @@
   background: #ffd9be;
   text-decoration: none;
 }
+.story-links a[aria-current="location"] {
+  background: var(--orange);
+  color: #211b16;
+}
 .overview-chapters { padding-bottom: 18px; }
 .story {
   max-width: 1720px;

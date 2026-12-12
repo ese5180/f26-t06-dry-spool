@@ -27,10 +27,26 @@ const siteHeader = document.querySelector("header");
 const tagComparison = document.querySelector(".tag-comparison");
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const limit = (value) => Math.min(1, Math.max(0, value));
-let motionFrame = 0;
+const chapters = Array.from(document.querySelectorAll(".story-links a"), (link) => ({
+  link,
+  section: get(link.dataset.chapter || link.hash.slice(1)),
+}));
+let currentLink;
+let overviewFrame = 0;
+
+function updateCurrentChapter() {
+  const readingLine = (siteHeader.offsetHeight + innerHeight) / 2;
+  const active = chapters.find(({ section }) => {
+    const bounds = section.getBoundingClientRect();
+    return bounds.top <= readingLine && bounds.bottom > readingLine;
+  })?.link;
+  if (active === currentLink) return;
+  currentLink?.removeAttribute("aria-current");
+  active?.setAttribute("aria-current", "location");
+  currentLink = active;
+}
 
 function updateOverviewMotion() {
-  motionFrame = 0;
   const bounds = heroTrack.getBoundingClientRect();
   const travel = bounds.height - hero.offsetHeight;
   const top = siteHeader.offsetHeight;
@@ -42,23 +58,21 @@ function updateOverviewMotion() {
   tagComparison.style.setProperty("--previous", limit(progress / 0.46).toFixed(3));
   tagComparison.style.setProperty("--next", limit((progress - 0.46) / 0.54).toFixed(3));
 }
-function scheduleMotion() {
-  if (!motionFrame) motionFrame = requestAnimationFrame(updateOverviewMotion);
+function scheduleOverview() {
+  if (overviewFrame) return;
+  overviewFrame = requestAnimationFrame(() => {
+    overviewFrame = 0;
+    updateCurrentChapter();
+    if (!motionPreference.matches) updateOverviewMotion();
+  });
 }
 function configureMotion() {
-  const enabled = !motionPreference.matches;
-  document.documentElement.classList.toggle("story-motion", enabled);
-  if (enabled) {
-    addEventListener("scroll", scheduleMotion, { passive: true });
-    addEventListener("resize", scheduleMotion);
-    scheduleMotion();
-  } else {
-    removeEventListener("scroll", scheduleMotion);
-    removeEventListener("resize", scheduleMotion);
-    cancelAnimationFrame(motionFrame);
-    motionFrame = 0;
-  }
+  document.documentElement.classList.toggle("story-motion", !motionPreference.matches);
+  scheduleOverview();
 }
+addEventListener("scroll", scheduleOverview, { passive: true });
+addEventListener("resize", scheduleOverview);
+addEventListener("pageshow", scheduleOverview);
 configureMotion();
 motionPreference.addEventListener("change", configureMotion);
 const samples = {
