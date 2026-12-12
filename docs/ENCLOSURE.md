@@ -31,7 +31,6 @@ These SOLIDWORKS screenshots document our enclosure design. They show the CAD as
 The following design specifications and concept render preserve the November 21, 2026 design intent. CAD was developed in SOLIDWORKS 2026; dimensions, material specifications and sealing details below are not inferred from the photographs.
 
 - CAD repository: [zhang89-spec/dryspool-casework](https://github.com/zhang89-spec/dryspool-casework) (private, team access)
-- **Enclosure CAD and design** by Zicong Zhang.
 
 ![DrySpool Concept 03 concept render: internal cutaway (left), front desiccant drawer (top right), side cover with electronics tray (bottom right)](../image/enclosure/concept-03-render.jpg)
 

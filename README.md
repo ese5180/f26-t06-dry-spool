@@ -347,5 +347,4 @@ We have printed and assembled our physical prototype. Our photographs below show
 - **Mechanical integration:** our prototype accommodates one spool on a roller support and provides access to the electronics and wiring.
 - **Weighing system:** our firmware reads two load cells through NAU7802 A/B channels for one spool.
 - **Moisture-control design:** fan circulation with desiccant; no heater in version 1. The open-panel photographs document assembly, not enclosure sealing or measured drying performance.
-- **Enclosure CAD and design** by Zicong Zhang.
 - **Details:** [Enclosure documentation and original design](docs/ENCLOSURE.md) · CAD repository: [dryspool-casework](https://github.com/zhang89-spec/dryspool-casework) (private, team access)
