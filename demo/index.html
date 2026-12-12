@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/png" href="../assets/icon-carbon.png" />
+    <link rel="apple-touch-icon" href="../assets/icon-carbon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo dashboard · DrySpool Box</title>
+    <link rel="stylesheet" href="demo.css?v=brand-symbol" />
+    <script defer src="demo.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="../" class="brand"><span class="brand-symbol" aria-hidden="true">//</span>DrySpool</a
+      ><a href="../#studio">Spool studio ↗</a>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <p class="eyebrow">Demo dashboard</p>
+          <h1>Spool monitor</h1>
+        </div>
+        <span class="badge">Simulated box</span>
+      </div>
+      <p class="intro">
+        Switch spools or change the humidity to see how the box responds.
+      </p>
+      <noscript>Enable JavaScript to operate the simulated box.</noscript>
+      <section class="overview" aria-label="Demo box monitor">
+        <div class="spool-card panel">
+          <label for="spool">On the platform</label>
+          <select id="spool">
+            <option value="blue">Spool A · PETG</option>
+            <option value="white">Spool B · PLA</option>
+            <option value="">Empty platform</option>
+          </select>
+          <div class="reel" id="reel" aria-hidden="true"><i></i></div>
+          <strong id="identity">PETG · Cobalt blue</strong>
+        </div>
+        <div class="readings">
+          <div class="panel">
+            <span>Filament left</span><strong id="weight">250 g</strong>
+          </div>
+          <div class="panel">
+            <span>Estimated print time</span
+            ><strong id="time">16 h 40 min</strong>
+            <details>
+              <summary>Usage rate</summary>
+              <label
+                >Grams per hour
+                <input id="rate" type="number" min="1" max="500" value="15"
+              /></label>
+            </details>
+          </div>
+          <div class="panel">
+            <span>Humidity</span><strong id="humidity">24% RH</strong>
+          </div>
+          <div class="panel">
+            <span>Temperature</span><strong>21 °C</strong>
+          </div>
+        </div>
+      </section>
+      <div class="controls">
+        <section class="panel">
+          <div class="row">
+            <h2>Auto fan</h2>
+            <strong class="status" id="fan">On</strong>
+          </div>
+          <p id="limits"></p>
+          <label for="rh">Simulate box humidity</label
+          ><input type="range" id="rh" min="5" max="75" value="24" />
+        </section>
+        <section class="panel">
+          <h2>Filament tag</h2>
+          <p id="tag"></p>
+          <details id="edit">
+            <summary>Reuse this tag</summary>
+            <form id="tagForm">
+              <label
+                >Material
+                <select id="material">
+                  <option>PLA</option>
+                  <option>PETG</option>
+                </select></label
+              >
+              <label
+                >Color
+                <select id="color">
+                  <option>Natural white</option>
+                  <option>Cobalt blue</option>
+                  <option>Orange</option>
+                </select></label
+              >
+              <label
+                >Starting weight (g)
+                <input id="start" type="number" min="1" max="3000" required
+              /></label>
+              <button>Write to demo tag</button>
+            </form>
+          </details>
+          <p id="notice" role="status"></p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
