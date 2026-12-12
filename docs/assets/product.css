@@ -68,22 +68,11 @@ header {
   align-items: center;
   gap: 9px;
 }
-.logo {
-  width: 24px;
-  height: 24px;
-  border: 6px double var(--ink);
-  border-radius: 50%;
-  position: relative;
-}
-.logo:after {
-  content: "";
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--orange);
-  top: 3px;
-  left: 3px;
+.brand-symbol {
+  color: #ff823b;
+  font: 900 1.16em/1 Arial, sans-serif;
+  letter-spacing: -0.055em;
+  padding-right: 0.055em;
 }
 nav {
   display: flex;

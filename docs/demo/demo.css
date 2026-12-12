@@ -43,11 +43,11 @@ summary:hover {
   align-items: center;
   gap: 8px;
 }
-.brand i {
-  width: 21px;
-  height: 21px;
-  border: 5px double var(--orange);
-  border-radius: 50%;
+.brand-symbol {
+  color: #ff823b;
+  font: 900 1.16em/1 Arial, sans-serif;
+  letter-spacing: -0.055em;
+  padding-right: 0.055em;
 }
 header > a:last-child {
   color: var(--muted);
