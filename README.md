@@ -1,6 +1,6 @@
 # DrySpool | ESE 5180 IoT Venture
 
-**Project website:** [ese5180.github.io/f26-t06-dry-spool](https://ese5180.github.io/f26-t06-dry-spool/), the complete project record with photos, results and the demo video.
+**Project website:** [ese5180.github.io/f26-t06-dry-spool](https://ese5180.github.io/f26-t06-dry-spool/), with the complete project record. [Final report and validation evidence](#313-final-report) · [Watch the demo](https://ese5180.github.io/f26-t06-dry-spool/#film)
 
 Connected filament storage for shared 3D printers. [Firmware and wiring](firmware/README.md) · [Dashboard setup](mobile/README.md) · [MVP demo guide](docs/MVP_DEMO.md)
 
@@ -343,3 +343,73 @@ We have printed and assembled our physical prototype. Our photographs below show
 - **Moisture-control design:** fan circulation with desiccant; no heater in version 1. The open-panel photographs document assembly, not enclosure sealing or measured drying performance.
 - **Roles:** Zicong Zhang (CAD and design); Deepa (test prints, fit checks, sealing tests and assembly).
 - **Details:** [Enclosure documentation and original design](docs/ENCLOSURE.md) · CAD repository: [dryspool-casework](https://github.com/zhang89-spec/dryspool-casework) (private, team access)
+
+## 3.13 Final Report
+
+### 3.13.1 Report website
+
+[DrySpool on GitHub Pages](https://ese5180.github.io/f26-t06-dry-spool/) · [Final demonstration](https://ese5180.github.io/f26-t06-dry-spool/#film)
+
+DrySpool helps makerspace users decide whether a spool has enough filament for a print and whether its storage humidity needs attention. In the assembled prototype, an NFC tag identifies the spool, two load cells measure its weight, and a sensor measures temperature and humidity. The dashboard shows remaining grams and lets the user control a circulation fan. The enclosure uses desiccant.
+
+### 3.13.2 Software requirements validation
+
+| ID and target | How we tested | Result and limits |
+| --- | --- | --- |
+| SRS-01 · Discard one conversion per weight channel, average five fresh ones and publish a total only when both channels are valid | Exercised the acquisition driver, then counted complete pairs alongside BME samples on the DK. | **68 complete pairs in 300 s.** A separate three-minute capture had 34 pairs and six failed acquisitions. Invalid measurements must remain unavailable in the UI. [Acquisition tests](firmware/tests/nau7802_test.c) · [Error counts](firmware/README.md#nfc-api-v4-hardware-acceptance-2026-11-30) · [300 s run](firmware/README.md#mqtt-session-recovery-2026-12-01) |
+| SRS-02 · Detect mounting at ≥80 g and unloading at ≤20 g, confirm the UID twice ≥100 ms apart, then bind after three stable weights within 3 g | Exercised identity and stability transitions in Zephyr tests. Compared live net mass on BAB1 with the stored tare and Dashboard during a stationary run. | **State transitions tested in simulation, net mass observed on hardware.** With 145 g empty-spool mass, gross values of 190–191 g yielded 45–46 g live. For an unknown tare, the firmware adds the change in gross weight to the tag's initial remaining mass. [Discovery tests](firmware/tests/nfc/discovery_test.c) · [Scale binding rules](docs/ntag215.md#weight-trigger) · [Capture](docs/evidence/bab1-remaining-mass.csv) |
+| SRS-03 · Preserve grams during metadata edits, verify the UID and read back writes. Under continuous contact, write stable changes of ≥2 g after ≥60 s | Edited a real tag's color, rescanned after restart, checked absent-tag behavior and independently read back a separate automatic weight update. | **Hardware read-back passed.** The edited tag retained 620 g after reboot. Two scans and one attempted write with the tag removed returned no device. In a separate run an automatic write was read back as 299 g. The BAB1 capture varied by only 1 g, so it could not establish the 2 g / 60 s boundary on that box. [Bench results](docs/ntag215.md#bench-results-november-25-2026) · [Automatic write record](firmware/README.md#nfc-remaining-mass-from-a-fixed-first-weight-baseline) |
+| SRS-04 · Auto uses separate upper/lower RH limits and requests fan-off on invalid humidity. On/Off remain available | Exercised threshold crossings, the band between thresholds and invalid samples in the local controller. Compared the behavior with a recorded I²C fault. | **Control logic tested.** Auto turned the fan on with valid input, then returned to fail-safe off when readings failed. Material and saved custom limits are implemented. [Fan tests](firmware/tests/fan_test.c) · [Field observation](docs/EVENT_DRIVEN_COMMUNICATION.md#local-validation-2026-11-29) |
+| SRS-05 · Show fresh readings, mark data ≥45 s old offline, refresh on events with 5 s polling fallback | Tested freshness/event handling and compared UTC capture times at UART and the rendered Dashboard. | **One observed transition:** 45 g appeared at UART at 22:16:03.022 and on screen at 22:16:03.690 (0.668 s). The tag still showed 46 g. This measures one observed UART-to-screen change and does not establish a latency bound. [Timestamped readings](docs/evidence/bab1-remaining-mass.csv) · [Refresh tests](mobile/test/live-updates.test.mjs) |
+| SRS-06 · Enforce account ownership on read/write and match fan commands to acknowledgements before 45 s expiry | Requested another account's readings, settings and actions in API tests. Sent a same-mode command to a real DK and matched its acknowledgement. | **Cross-account requests returned HTTP 404 in tests.** The physical DK acknowledged the same-mode request in 580 ms. [Two-account tests](mobile/test/api.test.mjs) · [DK result](firmware/README.md#mqtt-session-recovery-2026-12-01) |
+| SRS-07 · Verify signed firmware, confirm a healthy trial boot, support recovery and report fleet diagnostics | Performed signed OTA, reset after confirmation, ran a canary rollout, and decoded a device assert with matching symbols. | **Earlier releases demonstrated.** The canary progressed from 0.1.2 to 0.1.3 to 0.1.4 while the default cohort stayed on its release. The evidence applies to those releases. [Wireless report and cohort records](docs/history/COURSE_EVIDENCE.md) · [Coredump screenshot](image/fleet/coredump-trace.png) |
+
+The [BAB1 capture](docs/evidence/bab1-remaining-mass.csv) contains the weight observations from the November 30 UART and browser logs. Times are UTC on the capturing computer. All 44 UART net readings are included (38 at 46 g, six at 45 g), along with 11 browser screen observations. A blank field means the UART line did not report the tag value. Browser rows record displayed changes and are not a periodic sensor sample.
+
+### 3.13.3 Hardware requirements validation
+
+The table compares our final hardware targets with tests on real equipment. Each observation applies to the board, load and build in its linked record.
+
+| ID and target | How we tested | Result and limits |
+| --- | --- | --- |
+| HRS-01 · One DK identifies interchangeable spools by their 7-byte NTAG215 UIDs | On DK 1050783542, reset a used tag to white PLA, then initialized a different blank tag as blue PETG. Read each tag again through the Dashboard and inspected the per-UID baseline. | **Demonstrated on two tags.** The two baselines were 1159 g and 1162 g gross, each with 1000 g initial filament. The other stored baselines survived blank-tag setup. [Hardware record](firmware/README.md#nfc-api-v4-hardware-acceptance-2026-11-30) · [Dashboard capture](image/ntag215-dashboard.png) |
+| HRS-02 · Two independently calibrated weight channels, ±5 g static error, up to 10 kg total | Checked the A support with 616 g after a 178 g calibration. In a separate mounted-platform test, applied nominal masses of 616 + 180 + 25 g. | **Partial.** A read 614.26 g (−1.74 g). The platform read 826 g against 821 g nominal (+5 g). These points leave off-center loads, repeatability and full capacity open. The NFC software profile currently accepts up to 5000 g. [Calibration record](firmware/README.md#fit-two-independently-measured-reference-loads) · [Platform record](firmware/README.md#nfc-remaining-mass-from-a-fixed-first-weight-baseline) |
+| HRS-03 · Two BME280 outputs and one physical fan | Logged temperature and RH for 300 s on the connected DK. In an earlier command test, an observer checked physical fan start and stop. | **Sensing and actuation demonstrated.** The 300 s run produced 67 BME samples. The 580 ms acknowledgement in that run kept the existing fan mode. The separate physical-motion check verifies actuation. RH accuracy and moisture removal over time remain unquantified. [Sampling record](firmware/README.md#mqtt-session-recovery-2026-12-01) · [Physical fan observation](docs/EVENT_DRIVEN_COMMUNICATION.md#local-validation-2026-11-29) |
+| HRS-04 · One freely rotating spool, target envelope about 250 mm diameter × 100 mm wide | Assembled the enclosure, placed a spool on its rollers and photographed the spool and electronics compartments. | **One-spool fit documented.** The maximum envelope still needs a dimensioned clearance and rotation test. [CAD and final photos](docs/ENCLOSURE.md) |
+| HRS-05 · 5 V / 4 A input and regulated 3.3 V peripherals with compatible logic levels | Compared the supply design with the wiring and the operating prototype. | **Integrated operation documented.** Bench sampling alone does not qualify the barrel input, regulator margin or rail droop under worst-case load. [Power distribution](#power-distribution) · [Wiring](firmware/README.md#wiring) |
+
+#### How the requirements evolved
+
+The [initial specification](https://github.com/ese5180/f26-t06-dry-spool/blob/6ee7e97613d025f1c0c8df844228e9c96ce5296b/README.md) and the [team's detailed final criteria](https://github.com/ese5180/f26-t06-dry-spool/blob/11cda0f6d8918456ece4453204ac14b3d4816a43/README.md#hardware-requirements-specification) use different numbering. Three scope decisions matter when interpreting the results.
+
+- **Units and weighing.** Original HRS-01 targeted two working boxes for the MVP and four at final. The team records a completed TA demo with one assembled box and interchangeable spools. Separate tests on two DKs document board bring-up. The original unit-count target remains unmet in the available evidence. Original HRS-02–04 carry through to weighing, environment, power and update storage in final HRS-02–05 and SRS-07.
+- **Identity and user interface.** Original SRS-02–04 proposed manual spool selection, a Dashboard, alerts and local control. The final build adds NTAG215 identity and weight binding, live inventory, humidity guidance and fan control. Paid alerts and automatic printer configuration remain product proposals.
+- **Reproducibility.** Original SRS-01/05 called for a common Zephyr build, secure updates, diagnostics and automated checks. The repository contains the build profiles, signing workflow and a reproducible local test hook. Hosted CI was removed. Per-member build sign-off is not documented. [Local test and build record](docs/DEVELOPMENT_CHECKS.md)
+
+### 3.13.4–3.13.7 Retrospective
+
+**What worked (§3.13.4).** Keeping spool identity separate from box identity let one reader serve multiple spools without recalibrating the platform. Resetting one real tag and registering another preserved the unrelated settings records. Reporting live mass and tag mass separately also made it possible to see a 1 g scale change on the Dashboard without wearing the tag EEPROM on every sample. [Two-tag acceptance](firmware/README.md#nfc-api-v4-hardware-acceptance-2026-11-30) · [Weight capture](docs/evidence/bab1-remaining-mass.csv)
+
+**What fell short (§3.13.5).** Success with individual sensors did not guarantee reliable sampling after assembly. Six failed NAU7802 reads in three minutes interrupted the displayed weight. We localized those failures to I²C transactions, but did not isolate a physical cause. We also lack a full-range accuracy test, a controlled moisture-removal trial and a demonstrated four-box fleet. [Driver diagnostics](firmware/README.md#nau7802-failure-stage-diagnostics-2026-11-29)
+
+**What we would do with the same budget (§3.13.6).** We would reserve two reference loads and one known-good wired fixture from the start. Before each integration, we would record an offset load on each roller, a full five-minute mixed-peripheral run, and a remove/remount cycle. This would have made intermittent errors cheaper to isolate before enclosure assembly. We would spend the next test session on a closed-box humidity comparison against desiccant alone before purchasing heating hardware.
+
+**What we would redesign (§3.13.7).** Mains power and existing campus Wi-Fi make Wi-Fi a practical cloud link. We would keep fan control and measurement on the device so a dropped connection cannot stop the control loop. For the next enclosure, we would shorten peripheral wiring, verify the I²C rails under load and test reader placement through an entire spool rotation. Our makerspace contact asked for remaining grams and high-humidity visibility. A pilot should measure weighing accuracy and missed humidity events before we invest in heated drying or automatic switching. [Stakeholder feedback](#310-stakeholder-meeting) · [Hardware integration](docs/ENCLOSURE.md)
+
+### 3.13.8 Final hardware photographs
+
+The [spool-side photograph](image/enclosure/prototype-spool-view.jpg) shows how the rollers carry the mounted spool. The [electronics-side photograph](image/enclosure/prototype-electronics-view.jpg) shows the controller and wiring beside the spool compartment. [Enclosure design and assembly notes](docs/ENCLOSURE.md)
+
+### 3.13.9 Final demonstration video
+
+[Watch on the project website](https://ese5180.github.io/f26-t06-dry-spool/#film) · [Open the video directly on Google Drive](https://drive.google.com/file/d/1d9Hle0mNCJHMih4YR97gTxsU6YuqLrdL/view?usp=sharing)
+
+The demo introduces DrySpool, shows the physical design and key features, and follows the device into nRF Cloud and Memfault for telemetry, diagnostics and over-the-air firmware updates.
+
+### 3.13.10 Firmware and software source
+
+[Device firmware and build instructions](firmware/README.md) · [Dashboard and server setup](mobile/README.md) · [Server endpoints and UI](mobile/app/) · [Cloud and ownership logic](mobile/lib/) · [Database migrations](mobile/db/) · [Development checks](docs/DEVELOPMENT_CHECKS.md) · [Third-party software and credits](#third-party-software)
+
+### 3.13.11 AI disclosure
+
+We used AI assistants to help write and debug firmware, dashboard code and tests, and to prepare documentation, translations, website illustrations, photo edits and demo narration. For the BME280 power experiment, we checked the suggested sampling change with UART, a logic analyzer and a PPK2. Excluding startup, the mean current difference was 0.44% in the matched trial. More measurements are needed to establish a battery-life improvement. The website identifies the retouched prototype views, visualized enclosure features and simulated dashboard readings. [Experiment and measurements](#37-closing-the-loop-hil-testing--ai) · [Website disclosure and image credits](https://ese5180.github.io/f26-t06-dry-spool/#ai)

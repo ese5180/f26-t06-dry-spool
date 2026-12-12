@@ -431,7 +431,7 @@
           <b>What we'd change.</b> Build the second box alongside the first, and
           test the weighing platform under uneven loads earlier.
         </p>
-        <a class="txt" href="#s3-11">See the bench tests ↓</a>
+        <a class="txt" href="#validation">See the validation evidence ↓</a>
       </section>
       <section class="section archive" id="appendix">
         <h2>Appendix.</h2>
@@ -793,6 +793,61 @@
         <div class="archive-group">
           <h3>Implementation & validation</h3>
           <div>
+            <details class="entry" id="validation">
+              <summary>Final requirements validation</summary>
+              <div class="entry-body">
+                <h3>Software validation</h3>
+                <p>
+                  <b>SRS-01 · Discard one conversion per weight channel, average five fresh ones and publish a total only when both channels are valid</b><br>
+                  Exercised the acquisition driver, then counted complete pairs alongside BME samples on the DK. <strong>68 complete pairs in 300 s.</strong> A separate three-minute capture had 34 pairs and six failed acquisitions. Invalid measurements must remain unavailable in the UI. <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/firmware/tests/nau7802_test.c">Acquisition tests</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/firmware/README.md#nfc-api-v4-hardware-acceptance-2026-11-30">Error counts</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/firmware/README.md#mqtt-session-recovery-2026-12-01">300 s run</a>
+                </p>
+                <p>
+                  <b>SRS-02 · Detect mounting at ≥80 g and unloading at ≤20 g, confirm the UID twice ≥100 ms apart, then bind after three stable weights within 3 g</b><br>
+                  Exercised identity and stability transitions in Zephyr tests. Compared live net mass on BAB1 with the stored tare and Dashboard during a stationary run. <strong>State transitions tested in simulation, net mass observed on hardware.</strong> With 145 g empty-spool mass, gross values of 190–191 g yielded 45–46 g live. For an unknown tare, the firmware adds the change in gross weight to the tag&#x27;s initial remaining mass. <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/firmware/tests/nfc/discovery_test.c">Discovery tests</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/docs/ntag215.md#weight-trigger">Scale binding rules</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/docs/evidence/bab1-remaining-mass.csv">Capture</a>
+                </p>
+                <p>
+                  <b>SRS-03 · Preserve grams during metadata edits, verify the UID and read back writes. Under continuous contact, write stable changes of ≥2 g after ≥60 s</b><br>
+                  Edited a real tag&#x27;s color, rescanned after restart, checked absent-tag behavior and independently read back a separate automatic weight update. <strong>Hardware read-back passed.</strong> The edited tag retained 620 g after reboot. Two scans and one attempted write with the tag removed returned no device. In a separate run an automatic write was read back as 299 g. The BAB1 capture varied by only 1 g, so it could not establish the 2 g / 60 s boundary on that box. <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/docs/ntag215.md#bench-results-november-25-2026">Bench results</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/firmware/README.md#nfc-remaining-mass-from-a-fixed-first-weight-baseline">Automatic write record</a>
+                </p>
+                <p>
+                  <b>SRS-04 · Auto uses separate upper/lower RH limits and requests fan-off on invalid humidity. On/Off remain available</b><br>
+                  Exercised threshold crossings, the band between thresholds and invalid samples in the local controller. Compared the behavior with a recorded I²C fault. <strong>Control logic tested.</strong> Auto turned the fan on with valid input, then returned to fail-safe off when readings failed. Material and saved custom limits are implemented. <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/firmware/tests/fan_test.c">Fan tests</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/docs/EVENT_DRIVEN_COMMUNICATION.md#local-validation-2026-11-29">Field observation</a>
+                </p>
+                <p>
+                  <b>SRS-05 · Show fresh readings, mark data ≥45 s old offline, refresh on events with 5 s polling fallback</b><br>
+                  Tested freshness/event handling and compared UTC capture times at UART and the rendered Dashboard. <strong>One observed transition:</strong> 45 g appeared at UART at 22:16:03.022 and on screen at 22:16:03.690 (0.668 s). The tag still showed 46 g. This measures one observed UART-to-screen change and does not establish a latency bound. <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/docs/evidence/bab1-remaining-mass.csv">Timestamped readings</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/mobile/test/live-updates.test.mjs">Refresh tests</a>
+                </p>
+                <p>
+                  <b>SRS-06 · Enforce account ownership on read/write and match fan commands to acknowledgements before 45 s expiry</b><br>
+                  Requested another account&#x27;s readings, settings and actions in API tests. Sent a same-mode command to a real DK and matched its acknowledgement. <strong>Cross-account requests returned HTTP 404 in tests.</strong> The physical DK acknowledged the same-mode request in 580 ms. <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/mobile/test/api.test.mjs">Two-account tests</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/firmware/README.md#mqtt-session-recovery-2026-12-01">DK result</a>
+                </p>
+                <p>
+                  <b>SRS-07 · Verify signed firmware, confirm a healthy trial boot, support recovery and report fleet diagnostics</b><br>
+                  Performed signed OTA, reset after confirmation, ran a canary rollout, and decoded a device assert with matching symbols. <strong>Earlier releases demonstrated.</strong> The canary progressed from 0.1.2 to 0.1.3 to 0.1.4 while the default cohort stayed on its release. The evidence applies to those releases. <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/docs/history/COURSE_EVIDENCE.md">Wireless report and cohort records</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/image/fleet/coredump-trace.png">Coredump screenshot</a>
+                </p>
+                <h3>Hardware validation</h3>
+                <p>
+                  <b>HRS-01 · One DK identifies interchangeable spools by their 7-byte NTAG215 UIDs</b><br>
+                  On DK 1050783542, reset a used tag to white PLA, then initialized a different blank tag as blue PETG. Read each tag again through the Dashboard and inspected the per-UID baseline. <strong>Demonstrated on two tags.</strong> The two baselines were 1159 g and 1162 g gross, each with 1000 g initial filament. The other stored baselines survived blank-tag setup. <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/firmware/README.md#nfc-api-v4-hardware-acceptance-2026-11-30">Hardware record</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/image/ntag215-dashboard.png">Dashboard capture</a>
+                </p>
+                <p>
+                  <b>HRS-02 · Two independently calibrated weight channels, ±5 g static error, up to 10 kg total</b><br>
+                  Checked the A support with 616 g after a 178 g calibration. In a separate mounted-platform test, applied nominal masses of 616 + 180 + 25 g. <strong>Partial.</strong> A read 614.26 g (−1.74 g). The platform read 826 g against 821 g nominal (+5 g). These points leave off-center loads, repeatability and full capacity open. The NFC software profile currently accepts up to 5000 g. <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/firmware/README.md#fit-two-independently-measured-reference-loads">Calibration record</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/firmware/README.md#nfc-remaining-mass-from-a-fixed-first-weight-baseline">Platform record</a>
+                </p>
+                <p>
+                  <b>HRS-03 · Two BME280 outputs and one physical fan</b><br>
+                  Logged temperature and RH for 300 s on the connected DK. In an earlier command test, an observer checked physical fan start and stop. <strong>Sensing and actuation demonstrated.</strong> The 300 s run produced 67 BME samples. The 580 ms acknowledgement in that run kept the existing fan mode. The separate physical-motion check verifies actuation. RH accuracy and moisture removal over time remain unquantified. <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/firmware/README.md#mqtt-session-recovery-2026-12-01">Sampling record</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/docs/EVENT_DRIVEN_COMMUNICATION.md#local-validation-2026-11-29">Physical fan observation</a>
+                </p>
+                <p>
+                  <b>HRS-04 · One freely rotating spool, target envelope about 250 mm diameter × 100 mm wide</b><br>
+                  Assembled the enclosure, placed a spool on its rollers and photographed the spool and electronics compartments. <strong>One-spool fit documented.</strong> The maximum envelope still needs a dimensioned clearance and rotation test. <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/docs/ENCLOSURE.md">CAD and final photos</a>
+                </p>
+                <p>
+                  <b>HRS-05 · 5 V / 4 A input and regulated 3.3 V peripherals with compatible logic levels</b><br>
+                  Compared the supply design with the wiring and the operating prototype. <strong>Integrated operation documented.</strong> Bench sampling alone does not qualify the barrel input, regulator margin or rail droop under worst-case load. <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/README.md#power-distribution">Power distribution</a> · <a href="https://github.com/ese5180/f26-t06-dry-spool/blob/main/firmware/README.md#wiring">Wiring</a>
+                </p>
+              </div>
+            </details>
             <details class="entry" id="s3-8">
               <summary>Concept refinement</summary>
               <div class="entry-body">
@@ -1641,7 +1696,7 @@
                   measurable goal and accepted its change only after UART,
                   logic-analyzer and PPK2 checks. AI assistants also helped
                   write and refactor firmware, tests and dashboard code, and
-                  helped draft the README, slides, translations and this
+                  helped draft the README, slides, translations, demo narration and this
                   website. A team member reviewed every change and tested it on
                   hardware or with unit tests. Signing keys and credentials
                   never entered the repository.
