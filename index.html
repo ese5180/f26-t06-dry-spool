@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>DrySpool — Connected filament storage</title>
     <link rel="stylesheet" href="assets/product.css?v=brand-symbol" />
-    <link rel="stylesheet" href="assets/overview.css?v=climate-photo" />
+    <link rel="stylesheet" href="assets/overview.css?v=ring-spools" />
     <script defer src="assets/product.js?v=active-chapter"></script>
   </head>
   <body>
@@ -84,18 +84,20 @@
           <p>The box reads the spool’s material and color when you load it. Moving the tag to a new spool? Give it a new material, color and starting weight right from the dashboard.</p>
           <a class="story-action" href="https://dryspool-guest-demo.vercel.app/#:~:text=Reuse%20this%20tag">Try rewriting a demo tag ↗</a>
         </div>
-        <figure class="tag-comparison" aria-label="One rewritable tag, two example spool profiles">
-          <div class="tag-profile previous">
-            <small>Previous spool</small><strong>PLA</strong>
-            <span class="sample-color">Natural white</span>
-            <p><b>300 g</b> starting weight</p>
-          </div>
-          <div class="tag-center"><div class="tag-inlay" role="img" aria-label="Close-up of the round NFC sticker on the spool"></div><small>NTAG215</small></div>
-          <div class="tag-profile next">
-            <small>Next spool</small><strong>PETG</strong>
-            <span class="sample-color">Cobalt blue</span>
-            <p><b>1,000 g</b> starting weight</p>
-          </div>
+        <figure class="tag-comparison">
+          <img loading="lazy" src="assets/openprinttag-spools.webp" width="1774" height="887"
+            alt="A white filament spool on the left and a cobalt blue spool on the right, each shown with the same white OpenPrintTag ring around its hub." />
+          <figcaption>
+            <div class="tag-profile previous">
+              <small>Previous spool</small><strong>PLA</strong>
+              <span class="sample-color">Natural white</span><span>300 g starting weight</span>
+            </div>
+            <div class="tag-profile next">
+              <small>Next spool</small><strong>PETG</strong>
+              <span class="sample-color">Cobalt blue</span><span>1,000 g starting weight</span>
+            </div>
+            <p class="tag-note">OpenPrintTag illustration · Our prototype uses NTAG215 stickers.</p>
+          </figcaption>
         </figure>
       </section>
       <section class="story climate-story" id="conditions" data-reveal>
@@ -1647,7 +1649,7 @@
                 <p>
                   The interactive studio uses AI-generated spool illustrations
                   and simulated readings. Product and bench photos show the team
-                    prototype. AI retouched the four Overview photos and their backgrounds. The enclosure photos also visualize the lid latches and desiccant drawer using the enclosure design. The Box climate image illustrates readings from the original bench photo.
+                    prototype. AI retouched the four Overview photos and their backgrounds. The enclosure photos also visualize the lid latches and desiccant drawer using the enclosure design. The Box climate image illustrates readings from the original bench photo. The rewritable NFC comparison is an AI composite based on Prusa’s <a href="https://www.prusa3d.com/product/prusament-petg-signal-white-1kg-nfc/">spool</a> and <a href="https://www.prusa3d.com/product/blank-openprinttag/">OpenPrintTag ring</a> photos.
                 </p>
               </div>
             </details>
