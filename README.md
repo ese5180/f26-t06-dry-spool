@@ -574,5 +574,4 @@ If the new image fails before confirmation, MCUboot reverts to the previous one.
 - **Design:** split-printed black ASA box (each part ≤ 250 mm) with a gasketed hinged lid, a front pull-out desiccant drawer and a side cover that doubles as the electronics tray.
 - **Weighing:** two Adafruit 4541 load cells under a floating spool platform with rollers, read by one NAU7802.
 - **Power and filament:** external 5 V DC adapter into a barrel jack; filament exits through a PC4-M6 fitting and PTFE tube. No heater in version 1 (fan + desiccant).
-- **Enclosure CAD and design** by Zicong Zhang.
 - **Details:** [docs/ENCLOSURE.md](docs/ENCLOSURE.md) · CAD repository: [dryspool-casework](https://github.com/zhang89-spec/dryspool-casework) (private, team access)
